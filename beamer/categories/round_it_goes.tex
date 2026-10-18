@@ -1,0 +1,31 @@
+% Compile standalone: pdflatex -output-directory=build categories/round_it_goes.tex
+% Or include from main.tex with \input{categories/round_it_goes.tex}.
+\ifdefined\QuizMaster
+\else
+  \documentclass[aspectratio=169,11pt]{beamer}
+  \input{preamble.tex}
+  \begin{document}
+\fi
+
+% ============================ Round-it-goes API ==============================
+% One category per round, centered and large. No solution or overlays.
+% Topics from the root README.md.
+\newcounter{RoundItGoesCount}
+\newcommand{\RoundItGoesRound}[1]{%
+  \stepcounter{RoundItGoesCount}%
+  \begin{frame}{Round it goes\hfill{\small\color{QuizRed}RUNDE \arabic{RoundItGoesCount} / 2}}
+    \centering
+    \vfill
+    {\fontsize{44}{54}\selectfont\bfseries #1\par}
+    \vfill
+  \end{frame}%
+}
+
+\QuizSectionSlide{Round it goes}
+\RoundItGoesRound{Afrikanische Staaten}
+\RoundItGoesRound{Pokemon der ersten Generation}
+
+\ifdefined\QuizMaster
+\else
+  \end{document}
+\fi

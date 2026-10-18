@@ -1,0 +1,93 @@
+% Compile standalone from the project root:
+%   pdflatex -output-directory=build categories/music_quiz.tex
+% Or include in main.tex with \input{categories/music_quiz.tex}.
+\ifdefined\QuizMaster
+\else
+  \documentclass[aspectratio=169,11pt]{beamer}
+  \input{preamble.tex}
+  \begin{document}
+\fi
+
+% =========================== Music Quiz API ===========================
+% Each round has a short announcement slide and one overlay-based solution
+% slide. On the solution slide, the table starts empty. Each click reveals
+% one title + artist; after all eight songs, the bonus answer appears.
+%
+% Usage:
+% \MusicRound{%
+%   \MusicSong{Song title 1}{Artist 1}
+%   ... exactly eight songs ...
+% }{What the songs have in common}
+%
+% Keep titles and artist names brief enough to fit their columns.
+\newcounter{MusicRoundCount}
+\newcounter{MusicSongCount}
+\newcommand{\MusicSong}[2]{%
+  \stepcounter{MusicSongCount}%
+  \uncover<\number\numexpr\value{MusicSongCount}+1\relax->{%
+    {\color{QuizRed}\bfseries\ifnum\value{MusicSongCount}<10 0\fi\arabic{MusicSongCount}}%
+  } &
+  \uncover<\number\numexpr\value{MusicSongCount}+1\relax->{#1} &
+  \uncover<\number\numexpr\value{MusicSongCount}+1\relax->{#2}\\[-1mm]
+}
+
+\newcommand{\MusicRound}[2]{%
+  \stepcounter{MusicRoundCount}%
+  \begin{frame}{Musikquiz\hfill{\small\color{QuizRed}RUNDE \arabic{MusicRoundCount} / 2}}
+    \vfill
+    \centering
+    {\fontsize{44}{52}\selectfont\bfseries Runde \arabic{MusicRoundCount}\par}
+    \vspace{3mm}
+    %{\color{QuizMuted}\large 8 Songs erkennen: Titel und Interpret}\par
+    \vfill
+  \end{frame}%
+  \begin{frame}[t]{Musikquiz\hfill{\small\color{QuizRed}RUNDE \arabic{MusicRoundCount} / 2 -- AUFLÖSUNG}}
+    \vspace{1mm}
+    \setcounter{MusicSongCount}{0}%
+    \begingroup
+      \footnotesize
+      \renewcommand{\arraystretch}{0.85}%
+      \begin{tabularx}{\linewidth}{@{}p{0.8cm}@{\hspace{2mm}}>{\raggedright\arraybackslash}X@{\hspace{4mm}}>{\raggedright\arraybackslash}p{.31\linewidth}@{}}
+        & {\color{QuizMuted}\bfseries TITEL} & {\color{QuizMuted}\bfseries INTERPRET}\\[1mm]
+        #1
+      \end{tabularx}
+    \endgroup\par
+    \vspace{5mm}
+    \uncover<10->{%
+      {\color{QuizRed}\rule{\linewidth}{0.7pt}}\par\vspace{2mm}
+      {\color{QuizMuted}\small BONUS -- WAS HABEN DIE SONGS GEMEINSAM?}\par\vspace{2mm}
+      {\large\bfseries #2}\par
+    }
+  \end{frame}%
+}
+
+\QuizSectionSlide{Musikquiz}
+
+% ============================ Placeholder data ==========================
+% The example titles/artists are fictional placeholders, not quiz solutions.
+\MusicRound{%
+  \MusicSong{Song A}{Interpret A}
+  \MusicSong{Song B}{Interpret B}
+  \MusicSong{Song C}{Interpret C}
+  \MusicSong{Song D}{Interpret D}
+  \MusicSong{Song E}{Interpret E}
+  \MusicSong{Song F}{Interpret F}
+  \MusicSong{Song G}{Interpret G}
+  \MusicSong{Song H}{Interpret H}
+}{Alle Songs haben eine gemeinsame Eigenschaft.}
+
+\MusicRound{%
+  \MusicSong{Song I}{Interpret I}
+  \MusicSong{Song J}{Interpret J}
+  \MusicSong{Song K}{Interpret K}
+  \MusicSong{Song L}{Interpret L}
+  \MusicSong{Song M}{Interpret M}
+  \MusicSong{Song N}{Interpret N}
+  \MusicSong{Song O}{Interpret O}
+  \MusicSong{Song P}{Interpret P}
+}{Alle Songs haben eine andere gemeinsame Eigenschaft.}
+
+\ifdefined\QuizMaster
+\else
+  \end{document}
+\fi

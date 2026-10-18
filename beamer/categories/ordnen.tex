@@ -1,0 +1,130 @@
+% Compile standalone: pdflatex -output-directory=build categories/ordnen.tex
+% Or include through \input{categories/ordnen.tex} from main.tex.
+\ifdefined\QuizMaster
+\else
+  \documentclass[aspectratio=169,11pt]{beamer}
+  \input{preamble.tex}
+  \begin{document}
+\fi
+
+% ============================ Ordnen API ==============================
+% An OrderingRound takes four arguments:
+%   1. Prominent ordering criterion (e.g. "Wärmeleitfähigkeit")
+%   2. Direction (e.g. "Absteigend: größter Wert zuerst")
+%   3. All items in SHUFFLED order, each as \OrderingChoice{item}
+%   4. Items in CORRECT order, each as \OrderingAnswer{item}{value}
+%
+% Each round produces exactly two frames:
+%   - one fully visible question frame (no overlays)
+%   - one answer frame whose rows are revealed one at a time
+% The answer starts empty; advance once to reveal the first item.
+% Round content and answer values come from the root README.md.
+\newcounter{OrderingRoundCount}
+\newcounter{OrderingChoiceCount}
+\newcounter{OrderingAnswerCount}
+\definecolor{OrderingDivider}{HTML}{D6D7D3}
+
+\newcommand{\OrderingChoice}[1]{%
+  \stepcounter{OrderingChoiceCount}%
+  {\color{QuizRed}\bfseries\ifnum\value{OrderingChoiceCount}<10 0\fi\arabic{OrderingChoiceCount}}& #1\\[0ex]
+}
+\newcommand{\OrderingAnswer}[2]{%
+  \stepcounter{OrderingAnswerCount}%
+  \uncover<\number\numexpr\value{OrderingAnswerCount}+1\relax->{%
+    \color{QuizRed}\bfseries\ifnum\value{OrderingAnswerCount}<10 0\fi\arabic{OrderingAnswerCount}%
+  } &
+  \uncover<\number\numexpr\value{OrderingAnswerCount}+1\relax->{#1} &
+  \uncover<\number\numexpr\value{OrderingAnswerCount}+1\relax->{\color{QuizRed}\bfseries #2}\\[-0.2ex]
+  \ifnum\value{OrderingAnswerCount}<\value{OrderingChoiceCount}\noalign{\begingroup\color{OrderingDivider}\hrule height 0.25pt\endgroup}\fi
+}
+
+\newcommand{\OrderingRound}[4]{%
+  \stepcounter{OrderingRoundCount}%
+  \begin{frame}[t]{Ordnen \hfill {\small\color{QuizRed}RUNDE \arabic{OrderingRoundCount}}}
+    \vspace{0mm}
+    %{\color{QuizMuted}\small ORDNE NACH}\par\vspace{1.5mm}
+    {\fontsize{23}{27}\selectfont\bfseries #1\par}
+    \vspace{1.5mm}{\color{QuizRed}\small #2\par}
+    \vspace{3mm}
+    \setcounter{OrderingChoiceCount}{0}%
+    \fontsize{10.5}{12}\selectfont
+    \renewcommand{\arraystretch}{0.96}%
+    \begin{tabularx}{.94\linewidth}{@{}l@{\hspace{9mm}}>{\raggedright\arraybackslash}X@{}}
+      #3
+    \end{tabularx}
+  \end{frame}
+  \begin{frame}[t]{Ordnen \hfill {\small\color{QuizRed}RUNDE \arabic{OrderingRoundCount} / AUFLÖSUNG}}
+    \vspace{0mm}
+    %{\color{QuizMuted}\small SORTIERT NACH}\par\vspace{1.5mm}
+    {\fontsize{17}{21}\selectfont\bfseries #1\par}
+    \vspace{0.7mm}{\color{QuizRed}\small #2\par}
+    \vspace{0.5mm}
+    \setcounter{OrderingAnswerCount}{0}%
+    \scriptsize
+    \renewcommand{\arraystretch}{0.72}%
+    \begin{tabularx}{.94\linewidth}{@{}>{\raggedright\arraybackslash}p{7mm}@{\hspace{5mm}}>{\raggedright\arraybackslash}X@{\hspace{5mm}}>{\raggedright\arraybackslash}p{13mm}@{}}
+      #4
+    \end{tabularx}
+  \end{frame}
+}
+
+\QuizSectionSlide{Ordnen}
+
+% ====================== Content from README.md ========================
+% The ordering data is defined explicitly in both lists. This is intended:
+% you control exactly how the shuffled question appears, while the answer
+% must list entries in the correct ordering (including their quantities).
+\OrderingRound{Historische Ereignisse}{Chronologisch -- ältestes Ereignis zuerst}{%
+  \OrderingChoice{Der Eiffelturm wird eröffnet.}
+  \OrderingChoice{Die Titanic sinkt.}
+  \OrderingChoice{Der Amerikanische Bürgerkrieg endet.}
+  \OrderingChoice{Frauen erhalten in Neuseeland das Wahlrecht bei Parlamentswahlen.}
+  \OrderingChoice{Der Suezkanal wird eröffnet.}
+  \OrderingChoice{Roald Amundsen erreicht als Erster den Südpol.}
+  \OrderingChoice{Die erste Londoner U-Bahn nimmt den Betrieb auf.}
+  \OrderingChoice{Die ersten Olympischen Spiele der Neuzeit finden in Athen statt.}
+  \OrderingChoice{Das Deutsche Kaiserreich wird gegründet.}
+  \OrderingChoice{Die Freiheitsstatue in New York wird eingeweiht.}
+}{%
+  \OrderingAnswer{Die erste Londoner U-Bahn nimmt den Betrieb auf.}{1863}
+  \OrderingAnswer{Der Amerikanische Bürgerkrieg endet.}{1865}
+  \OrderingAnswer{Der Suezkanal wird eröffnet.}{1869}
+  \OrderingAnswer{Das Deutsche Kaiserreich wird gegründet.}{1871}
+  \OrderingAnswer{Die Freiheitsstatue in New York wird eingeweiht.}{1886}
+  \OrderingAnswer{Der Eiffelturm wird eröffnet.}{1889}
+  \OrderingAnswer{Frauen erhalten in Neuseeland das Wahlrecht bei Parlamentswahlen.}{1893}
+  \OrderingAnswer{Die ersten Olympischen Spiele der Neuzeit finden in Athen statt.}{1896}
+  \OrderingAnswer{Roald Amundsen erreicht als Erster den Südpol.}{1911}
+  \OrderingAnswer{Die Titanic sinkt.}{1912}
+}
+
+\OrderingRound{Städte nach geografischer Breite}{Von Süden nach Norden}{%
+  \OrderingChoice{Berlin, Deutschland}
+  \OrderingChoice{Madrid, Spanien}
+  \OrderingChoice{Tokio, Japan}
+  \OrderingChoice{Rom, Italien}
+  \OrderingChoice{San Francisco, USA}
+  \OrderingChoice{Toronto, Kanada}
+  \OrderingChoice{Peking, China}
+  \OrderingChoice{Chicago, USA}
+  \OrderingChoice{Lissabon, Portugal}
+  \OrderingChoice{New York, USA}
+  \OrderingChoice{Seoul, Südkorea}
+}{%
+  \OrderingAnswer{Tokio, Japan}{35,68° N}
+  \OrderingAnswer{Seoul, Südkorea}{37,56° N}
+  \OrderingAnswer{San Francisco, USA}{37,76° N}
+  \OrderingAnswer{Lissabon, Portugal}{38,71° N}
+  \OrderingAnswer{Peking, China}{39,90° N}
+  \OrderingAnswer{Madrid, Spanien}{40,42° N}
+  \OrderingAnswer{New York, USA}{40,69° N}
+  \OrderingAnswer{Chicago, USA}{41,84° N}
+  \OrderingAnswer{Rom, Italien}{41,89° N}
+  \OrderingAnswer{Toronto, Kanada}{43,74° N}
+  \OrderingAnswer{Berlin, Deutschland}{52,52° N}
+}
+
+\ifdefined\QuizMaster
+\else
+  \expandafter\enddocument
+\fi

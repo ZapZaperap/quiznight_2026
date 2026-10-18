@@ -1,0 +1,57 @@
+% Compile standalone: pdflatex -output-directory=build categories/beauty_contest.tex
+% Or include through \input{categories/beauty_contest.tex} from main.tex.
+\ifdefined\QuizMaster
+\else
+  \ifdefined\QuizHandout\PassOptionsToClass{handout}{beamer}\fi
+  \documentclass[aspectratio=169,11pt]{beamer}
+  \input{preamble.tex}
+  \begin{document}
+\fi
+
+% ====================== Keynes's Beauty Contest ======================
+% Title illustration followed by one test round and three scored rounds.
+% Resolve the asset for both the master (project root) and standalone builds.
+% LaTeX searches relative to the compilation working directory, not this file.
+\IfFileExists{categories/assets/keynes_beauty_contest.png}{%
+  \def\KeynesPortrait{categories/assets/keynes_beauty_contest.png}%
+}{%
+  \def\KeynesPortrait{assets/keynes_beauty_contest.png}%
+}
+
+\QuizNextCategory
+\begin{frame}[t,plain]
+  \vspace*{.075\paperheight}
+  \hspace*{.055\paperwidth}{\color{QuizRed}\bfseries\large KATEGORIE}\par
+  \vspace{5mm}
+  \sbox{\QuizSectionTitleBox}{{\fontsize{23}{29}\selectfont\bfseries \QuizCategoryTitle{Keynes's Beauty Contest}}}%
+  \hspace*{.055\paperwidth}\usebox{\QuizSectionTitleBox}\par
+  \vspace{6mm}
+  \hspace*{.055\paperwidth}{\color{QuizRed}\rule{\wd\QuizSectionTitleBox}{1.5pt}}%
+  \begin{tikzpicture}[remember picture,overlay]
+    \node[anchor=north east] at ([xshift=-.065\paperwidth,yshift=-.09\paperheight]current page.north east) {\fontsize{30}{30}\selectfont\QuizHat};
+  \end{tikzpicture}
+
+  % Keep the illustration in normal flow, below the title underline.
+  % The smaller heading and image dimensions apply only to this category.
+  \vspace{8mm}
+  \centering
+  \includegraphics[width=.49\paperwidth,height=.48\paperheight,keepaspectratio]{\KeynesPortrait}
+\end{frame}
+
+\newcommand{\BeautyContestRound}[1]{%
+  \begin{frame}{Keynes's Beauty Contest}
+    \centering\vfill
+    {\fontsize{43}{49}\selectfont\bfseries #1\par}
+    \vfill
+  \end{frame}%
+}
+
+%\BeautyContestRound{Testrunde}
+%\BeautyContestRound{Runde 1 / 3}
+%\BeautyContestRound{Runde 2 / 3}
+%\BeautyContestRound{Runde 3 / 3}
+
+\ifdefined\QuizMaster
+\else
+  \end{document}
+\fi

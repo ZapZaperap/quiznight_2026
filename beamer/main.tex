@@ -1,0 +1,23 @@
+% Define \QuizHandout before \input{main.tex} to collapse overlays.
+\ifdefined\QuizHandout\PassOptionsToClass{handout}{beamer}\fi
+\documentclass[aspectratio=169,11pt]{beamer}
+\input{preamble.tex}
+\def\QuizMaster{1}
+\begin{document}
+\begin{frame}[plain]
+ \centering\vspace{.20\paperheight}
+ {\fontsize{39}{46}\selectfont\bfseries \QuizHat uiznight}\par\vspace{5mm}
+ {\color{QuizRed}\rule{.4\textwidth}{1.2pt}}\par\vspace{5mm}
+ {\Large Weihnachtsquiz 2026}
+\end{frame}
+\input{categories/schaetzen.tex}
+\input{categories/ordnen.tex}
+\input{categories/google.tex}
+\input{categories/round_it_goes.tex}
+\input{categories/beauty_contest.tex}
+\input{categories/compression.tex}
+\input{categories/clip_quiz.tex}
+\input{categories/mystery_shot.tex}
+\input{categories/music_quiz.tex}
+% Add more standalone category files here with \input{categories/name.tex}.
+\end{document}

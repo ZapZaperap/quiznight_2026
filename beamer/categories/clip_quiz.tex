@@ -1,0 +1,74 @@
+% Compile standalone: pdflatex -output-directory=build categories/clip_quiz.tex
+% Or include from main.tex with \input{categories/clip_quiz.tex}.
+\ifdefined\QuizMaster
+\else
+  \documentclass[aspectratio=169,11pt]{beamer}
+  \input{preamble.tex}
+  \begin{document}
+\fi
+
+% ========================= Clip Quiz API =============================
+% Sequence: section slide -> video/link placeholder -> Q1 -> A1 -> Q2 -> A2 ...
+% The video itself is intentionally played externally. For portability,
+% set \ClipVideoURL to the final URL or replace the video frame with a still.
+% Clicking the video link opens it in a browser if the PDF viewer supports links.
+% For an offline show, download the clip (with appropriate permissions)
+% and launch it separately; PDF viewers do not consistently support video embeds.
+\newcommand{\ClipVideoURL}{https://www.youtube.com/watch?v=gZnronVFyDE}
+\newcommand{\ClipVideoLabel}{Video abspielen}
+\newcommand{\ClipQuestionTotal}{10}
+\newcounter{ClipQuestionCount}
+
+\newcommand{\ClipVideoSlide}{%
+  \begin{frame}{Clip Quiz \hfill {\small\color{QuizRed}VIDEO}}
+    \centering\vfill
+    {\color{QuizMuted}\large Zuerst den Clip anschauen!\par}\vspace{12mm}
+    \ifstrempty{\ClipVideoURL}{%
+      {\fontsize{27}{34}\selectfont\bfseries [Video-Platzhalter]\par}%
+      \vspace{5mm}{\color{QuizMuted}\small Video-Link in \texttt{clip\_quiz.tex} eintragen.\par}%
+    }{%
+      \href{\ClipVideoURL}{\color{QuizRed}\fontsize{27}{34}\selectfont\bfseries\underline{\ClipVideoLabel}}%
+    }%
+    \vfill
+  \end{frame}%
+}
+
+% \ClipQuestion{question}{answer}{optional short explanation}
+% Generates two consecutive PDF slides with matching typography.
+\newcommand{\ClipQuestion}[3]{%
+  \stepcounter{ClipQuestionCount}%
+  \begin{frame}[t]{Clip Quiz\hfill{\small\color{QuizRed}\arabic{ClipQuestionCount} / \ClipQuestionTotal}}
+    \vspace{.012\textheight}
+    {\color{QuizRed}\large\bfseries FRAGE \ifnum\value{ClipQuestionCount}<10 0\fi\arabic{ClipQuestionCount}}\par\vspace{5mm}
+    {\fontsize{23}{29}\selectfont\bfseries #1\par}
+  \end{frame}
+  \begin{frame}[t]{Clip Quiz\hfill{\small\color{QuizRed}\arabic{ClipQuestionCount} / \ClipQuestionTotal}}
+    \vspace{.012\textheight}
+    {\color{QuizRed}\large\bfseries FRAGE \ifnum\value{ClipQuestionCount}<10 0\fi\arabic{ClipQuestionCount}}\par\vspace{3mm}
+    {\fontsize{12}{16}\selectfont\bfseries #1\par}
+    \vspace{12mm}
+    {\color{QuizRed}\fontsize{30}{36}\selectfont\bfseries #2\par}
+    \ifstrempty{#3}{}{\vspace{4mm}{\color{QuizMuted}\small #3\par}}%
+  \end{frame}%
+}
+
+\QuizSectionSlide{Clip Quiz}
+\ClipVideoSlide
+
+% ============================ Quizfragen ==============================
+% Inhaltliche Antworten wurden nicht anhand des Videos verifiziert.
+\ClipQuestion{Was steht auf dem Post-it unter dem Jigsaw-Bild in der Bürokabine?}{A-hole}{}
+\ClipQuestion{Wie heißt die Frau am Telefon?}{Janine}{}
+\ClipQuestion{Wie viele Pop-ups erscheinen auf dem Bildschirm?}{517}{}
+\ClipQuestion{Welche Farben haben die Pins auf der Computermaus?}{Rot, Blau, Weiß, Grün und Gelb}{}
+\ClipQuestion{Wie alt wird der Kollege, der Geburtstag feiert?}{43}{}
+\ClipQuestion{Welches Motiv ist auf der Krawatte des Kollegen zu sehen, der den Kuchen trotzdem isst?}{Eine Wassermelone}{}
+\ClipQuestion{Wie viele Personen warten im Fahrstuhl?}{5}{}
+\ClipQuestion{Wie viele Bilder hängen im Flur vor dem Fahrstuhl?}{3}{}
+\ClipQuestion{Welches ist das höchste Stockwerk, das im Aufzug angezeigt wird?}{15}{}
+\ClipQuestion{Welche drei Geräte liegen auf dem Tisch im Konferenzraum?}{Fernbedienung, Tastatur und Maus}{}
+
+\ifdefined\QuizMaster
+\else
+  \end{document}
+\fi

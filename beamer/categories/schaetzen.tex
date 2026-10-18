@@ -1,0 +1,131 @@
+% Compile directly: pdflatex -output-directory=build categories/schaetzen.tex
+% Or include via \input{categories/schaetzen.tex} from main.tex.
+\ifdefined\QuizMaster
+\else
+  \documentclass[aspectratio=169,11pt]{beamer}
+  \input{preamble.tex}
+  \begin{document}
+\fi
+
+% ======================= Schätzen API ================================
+% Questions are grouped into Linear and Log rounds from the root README.md.
+% Syntax: \EstimateQuestion{question}{numeric answer and units}
+% Keep sources and additional notes in comments beside each question.
+% Every call automatically creates:
+%   - one numbered line on the overview slide, revealed on its own click
+%   - one question-only slide
+%   - one question+answer slide
+% Do not manually duplicate questions or answers elsewhere.
+\newcounter{EstimateCount}
+\newcounter{EstimateRoundCount}
+\newcommand{\EstimateOverviewRows}{}
+\newcommand{\EstimateSolutionSlides}{}
+\newcommand{\EstimateRoundTitle}{Schätzen}
+\newcommand{\EstimateQuestion}[2]{%
+  \stepcounter{EstimateCount}%
+  \begingroup\edef\EstimateN{\arabic{EstimateCount}}%
+  \edef\EstimateAppend{\endgroup
+    \noexpand\gappto\noexpand\EstimateOverviewRows{%
+      \noexpand\EstimateOverviewRow{\EstimateN}{\unexpanded{#1}}}%
+    \noexpand\gappto\noexpand\EstimateSolutionSlides{%
+      \noexpand\EstimateReveal{\EstimateN}{\unexpanded{#1}}{\unexpanded{#2}}}%
+  }\EstimateAppend
+}
+\newcommand{\EstimateOverviewRow}[2]{%
+  \uncover<\number\numexpr#1+1\relax->{%
+    \strut{\color{QuizRed}\bfseries\ifnum#1<10 0\fi#1}}&
+  \uncover<\number\numexpr#1+1\relax->{\strut#2}\\[.35ex]
+}
+\newcommand{\EstimateReveal}[3]{%
+  \begin{frame}[t]{\EstimateRoundTitle \hfill {\small\color{QuizRed}#1 / \arabic{EstimateCount}}}
+    \vspace{.045\textheight}
+    {\color{QuizRed}\large\bfseries FRAGE \ifnum#1<10 0\fi#1}\par\vspace{5mm}
+    {\fontsize{20}{25}\selectfont\bfseries #2\par}
+  \end{frame}
+  \begin{frame}[t]{\EstimateRoundTitle \hfill {\small\color{QuizRed}#1 / \arabic{EstimateCount}}}
+    \vspace{0pt}
+    {\color{QuizRed}\small\bfseries FRAGE \ifnum#1<10 0\fi#1}\par\vspace{2mm}
+    {\fontsize{11}{14}\selectfont\bfseries #2\par}
+    \vspace{9mm}
+    {\color{QuizRed}\fontsize{28}{34}\selectfont\bfseries #3\par}
+  \end{frame}
+}
+\newcommand{\EstimateRender}[1]{%
+  \stepcounter{EstimateRoundCount}%
+  \renewcommand{\EstimateRoundTitle}{Schätzen -- Runde \arabic{EstimateRoundCount} (#1)}%
+  \subsection{Runde \arabic{EstimateRoundCount} -- #1}
+  \begin{frame}[plain]
+    \centering\vfill
+    {\color{QuizRed}\large\bfseries Schätzen\par}
+    \vspace{5mm}
+    {\fontsize{34}{40}\selectfont\bfseries Runde \arabic{EstimateRoundCount}\par}
+    \vspace{3mm}
+    {\Large #1\par}
+    \vfill
+  \end{frame}
+  \begin{frame}[t]{\EstimateRoundTitle \hfill {\small\color{QuizRed}\arabic{EstimateCount} FRAGEN}}
+    \footnotesize
+    \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{.6cm}@{\hspace{5mm}}>{\raggedright\arraybackslash}X@{}}
+      \EstimateOverviewRows
+    \end{tabularx}
+  \end{frame}
+  \EstimateSolutionSlides
+  \setcounter{EstimateCount}{0}%
+  \gdef\EstimateOverviewRows{}%
+  \gdef\EstimateSolutionSlides{}%
+}
+
+% ======================== Question data ===============================
+% Questions and answers are transcribed from README.md.
+% Sources and additional notes are comments only and are never rendered.
+\section{Schätzen}
+\QuizSectionSlide{Schätzen}
+
+% Linear round: eight questions.
+% Quelle: https://www.iea.org/reports/energy-and-ai/energy-demand-from-ai
+% Entspricht 415 TWh.
+\EstimateQuestion{Wie viel Prozent des weltweiten Stromverbrauchs entfielen 2024 auf Rechenzentren?}{1.5\,\%}
+% Quelle: https://ember-energy.org/latest-insights/global-electricity-review-2026/2025-in-review/
+\EstimateQuestion{Welchen Anteil am weltweiten Anstieg des Strombedarfs im Jahr 2025 deckte der Zuwachs bei der Solarstromerzeugung?}{75\,\%}
+% Quelle: https://www.toureiffel.paris/en/news/history-and-culture/why-does-eiffel-tower-change-size
+\EstimateQuestion{Wie groß kann der Durchmesser der Kreisbewegung sein, die die Spitze des Eiffelturms an einem sonnigen Tag beschreibt?}{15 cm}
+% Quelle: https://sdup.esoc.esa.int/discosweb/statistics/?facet=app&mode=light
+\EstimateQuestion{Wie groß ist die Gesamtmasse der künstlichen Objekte, die derzeit die Erde umkreisen?}{17.000 Tonnen}
+% Quelle: https://www.nature.com/articles/s41598-021-02447-0
+\EstimateQuestion{Wie viele Beine hatte das bislang beinreichste wissenschaftlich dokumentierte Tier?}{1306}
+% Quelle: https://www.tabledebates.org/research-library/humans-have-eradicated-many-living-things
+\EstimateQuestion{Wie viel Prozent der weltweiten Säugetierbiomasse entfallen auf wild lebende Säugetiere?}{4\,\%}
+% Quelle: https://orf.at/stories/3416167
+\EstimateQuestion{Wie viel Prozent der DB-Fernzüge waren 2024 pünktlich (weniger als sechs Minuten Verspätung)?}{62,5\,\%}
+% Quelle: https://de.wikipedia.org/wiki/Liste_der_L%C3%A4nder_nach_Geburtenzahl
+% UN World Population Prospects 2024: 132.110.264 Geburten im Jahr 2023 / 365 ≈ 361.946 pro Tag.
+% Quelle: https://population.un.org/dataportal/data/indicators/57/locations/900/start/2023/end/2023/table/pivotbylocation?df=1b8e7b64-a946-4aef-bf23-9c09f22ae578
+\EstimateQuestion{Wie viele Kinder wurden 2023 weltweit durchschnittlich pro Tag geboren?}{ca. 362.000}
+\EstimateRender{Linear}
+
+% Log round: nine questions.
+% Quelle: https://www2.telegeography.com/submarine-cable-faqs-frequently-asked-questions
+%\EstimateQuestion{Wie viele Kilometer Telekommunikations-Unterseekabel sind weltweit in Betrieb?}{1,5 Mio. km}
+% Quelle: https://www.pnas.org/doi/full/10.1073/pnas.2201550119
+\EstimateQuestion{Wie viele Ameisen leben schätzungsweise gleichzeitig auf der Erde?}{20 Billiarden}
+% Bei angenommenen 25 mg pro Korn. Sorte und Korngröße beeinflussen das Ergebnis.
+\EstimateQuestion{Wie viele ungekochte Reiskörner enthält ein Kilogramm Reis ungefähr?}{40.000}
+% Quelle: https://web.math.ku.dk/~eilers/lego.html
+\EstimateQuestion{Wie viele verschiedene Konstruktionen lassen sich aus sechs identischen LEGO-2$\times$4-Steinen zusammensetzen?}{915.103.765}
+% Quelle: https://pmc.ncbi.nlm.nih.gov/articles/PMC4991899/
+% Ungefähr so viele, wie der Mensch eigene Körperzellen hat.
+\EstimateQuestion{Wie viele Bakterien befinden sich schätzungsweise im und auf dem Körper eines durchschnittlichen Erwachsenen?}{38 Billionen}
+% Quelle: https://explodingtopics.com/blog/data-generated-per-day
+\EstimateQuestion{Wie viele Terabyte an digitalen Daten werden weltweit schätzungsweise pro Tag erzeugt?}{402,74 Millionen Terabyte}
+% Quelle: https://apnews.com/article/science-trees-5d29245e237a4004aa9b0df074ca640d
+\EstimateQuestion{Wie viele Bäume gibt es auf der Erde?}{3,04 Billionen}
+% Fast jede zweite Zahl! Tatsächlich sind es 468.559 Zahlen.
+\EstimateQuestion{Wie viel Prozent der ganzen Zahlen von 1 bis 999.999 enthalten mindestens einmal die Ziffer 7?}{46,86\,\%}
+% Quelle: https://openai.com/index/language-models-are-few-shot-learners/
+\EstimateQuestion{Wie viele Parameter hat GPT-3 (OpenAI, 2020)?}{175 Milliarden}
+\EstimateRender{Log}
+
+\ifdefined\QuizMaster
+\else
+  \end{document}
+\fi

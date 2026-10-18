@@ -1,0 +1,42 @@
+% Compile standalone from project root:
+%   pdflatex -output-directory=build categories/mystery_shot.tex
+% Or include in main.tex using \input{categories/mystery_shot.tex}.
+\ifdefined\QuizMaster
+\else
+  \documentclass[aspectratio=169,11pt]{beamer}
+  \input{preamble.tex}
+  \begin{document}
+\fi
+
+% ========================= Mystery Shot API ==========================
+% \MysteryShotReveal{ingredient 1}{ingredient 2}{ingredient 3}{ingredient 4}
+% One solution frame with four Beamer reveal steps, one ingredient each.
+% All four slots have fixed positions to avoid layout shifts.
+\newcommand{\MysteryShotReveal}[4]{%
+  \begin{frame}{Mystery shot\hfill{\small\color{QuizRed}AUFLÖSUNG}}
+    \vspace{1mm}
+    %{\color{QuizMuted}\small DIE VIER ZUTATEN}\par
+    \vspace{2mm}
+    \begin{center}
+    \begin{minipage}{.73\linewidth}
+      \renewcommand{\arraystretch}{1.25}%
+      \begin{tabular}{@{}p{1.2cm}p{9cm}@{}}
+        \uncover<2->{\color{QuizRed}\bfseries 01} & \uncover<2->{\Large\bfseries #1}\\
+        \uncover<3->{\color{QuizRed}\bfseries 02} & \uncover<3->{\Large\bfseries #2}\\
+        \uncover<4->{\color{QuizRed}\bfseries 03} & \uncover<4->{\Large\bfseries #3}\\
+        \uncover<5->{\color{QuizRed}\bfseries 04} & \uncover<5->{\Large\bfseries #4}\\
+      \end{tabular}
+    \end{minipage}
+    \end{center}
+  \end{frame}%
+}
+
+\QuizSectionSlide{Mystery shot}
+
+% Placeholder names; Codex should replace these with the actual ingredients.
+\MysteryShotReveal{Zutat A}{Zutat B}{Zutat C}{Zutat D}
+
+\ifdefined\QuizMaster
+\else
+  \end{document}
+\fi

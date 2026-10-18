@@ -1,0 +1,11 @@
+beamer/build
+
+*.zip
+*.snm
+*.gz
+*.toc
+*.out
+*.aux
+*.nav
+*.log
+*.pdf

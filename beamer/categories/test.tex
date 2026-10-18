@@ -1,0 +1,83 @@
+% Compile directly: pdflatex -output-directory=build categories/schaetzen.tex
+% Or include via \input{categories/schaetzen.tex} from main.tex.
+\ifdefined\QuizMaster
+\else
+  \documentclass[aspectratio=169,11pt]{beamer}
+  \input{preamble.tex}
+  \begin{document}
+\fi
+
+% ======================= Schätzen API ================================
+% Edit only the eight \EstimateQuestion calls below.
+% Syntax: \EstimateQuestion{question}{answer}{optional short explanation}
+% An empty third argument suppresses the explanation.
+% Every call automatically creates:
+%   - one numbered line on the overview slide
+%   - one question-only slide
+%   - one question+answer slide
+% Do not manually duplicate questions or answers elsewhere.
+\newcounter{EstimateCount}
+\newcommand{\EstimateOverviewRows}{}
+\newcommand{\EstimateSolutionSlides}{}
+\newcommand{\EstimateQuestion}[3]{%
+  \stepcounter{EstimateCount}%
+  \begingroup\edef\EstimateN{\arabic{EstimateCount}}%
+  \edef\EstimateAppend{\endgroup
+    \noexpand\gappto\noexpand\EstimateOverviewRows{%
+      \noexpand\EstimateOverviewRow{\EstimateN}{\unexpanded{#1}}}%
+    \noexpand\gappto\noexpand\EstimateSolutionSlides{%
+      \noexpand\EstimateReveal{\EstimateN}{\unexpanded{#1}}{\unexpanded{#2}}{\unexpanded{#3}}}%
+  }\EstimateAppend
+}
+\newcommand{\EstimateOverviewRow}[2]{%
+  {\color{QuizRed}\bfseries\ifnum#1<10 0\fi#1}& #2\\[1.5ex]
+}
+\newcommand{\EstimateReveal}[4]{%
+  \begin{frame}[t]{Schätzen \hfill {\small\color{QuizRed}#1 / 8}}
+    \vspace{.19\textheight}
+    {\color{QuizRed}\large\bfseries FRAGE \ifnum#1<10 0\fi#1}\par\vspace{5mm}
+    {\fontsize{23}{29}\selectfont\bfseries #2\par}
+  \end{frame}
+  \begin{frame}[t]{Schätzen \hfill {\small\color{QuizRed}#1 / 8}}
+    \vspace{.065\textheight}
+    {\color{QuizRed}\large\bfseries FRAGE \ifnum#1<10 0\fi#1}\par\vspace{3mm}
+    {\fontsize{19}{24}\selectfont\bfseries #2\par}
+    \vspace{9mm}
+    {\color{QuizRed}\fontsize{30}{36}\selectfont\bfseries #3\par}
+    \ifstrempty{#4}{}{\vspace{4mm}{\color{QuizMuted}\small #4\par}}%
+  \end{frame}
+}
+\newcommand{\EstimateRender}{%
+  \ifnum\value{EstimateCount}=8\relax\else
+    \PackageError{schaetzen}{Expected exactly 8 questions, found \arabic{EstimateCount}}{Add or remove EstimateQuestion calls.}%
+  \fi
+  \QuizSectionSlide{Schätzen}
+  \begin{frame}[t]{Schätzen \hfill {\small\color{QuizRed}8 FRAGEN}}
+    \small
+    \begin{tabularx}{\linewidth}{@{}l@{\hspace{10mm}}>{\raggedright\arraybackslash}X@{}}
+      \EstimateOverviewRows
+    \end{tabularx}
+    \vfill
+    {\color{QuizMuted}\small Zeit zum Diskutieren!}
+  \end{frame}
+  \EstimateSolutionSlides
+}
+
+% ======================== Question data ===============================
+% The following are EXAMPLE questions and answers, not researched/final content.
+% Keep each question compact enough to fit on ONE overview line if possible.
+\EstimateQuestion{Wie viele Menschen wurden jemals geboren?}{ca. 117 Milliarden}{Grobe historische Schätzung.}
+\EstimateQuestion{Wie viele Steinblöcke hat die Cheops-Pyramide?}{ca. 2,3 Millionen}{}
+\EstimateQuestion{Wie hoch ist der CO$_2$-Anteil der Luft?}{ca. 0,04\,\%}{}
+\EstimateQuestion{Wie viele Minuten hat eine Woche?}{10\,080}{}
+\EstimateQuestion{Wie viele Felder hat ein Schachbrett?}{64}{}
+\EstimateQuestion{Wie viele Kilometer misst ein Marathon?}{42,195 km}{}
+\EstimateQuestion{Wie viele Knochen hat ein erwachsener Mensch normalerweise?}{206}{}
+\EstimateQuestion{Wie viele Seiten hat ein Dodekaeder?}{12}{}
+
+\EstimateRender
+
+\ifdefined\QuizMaster
+\else
+  \end{document}
+\fi

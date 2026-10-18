@@ -1,0 +1,32 @@
+% Compile standalone: pdflatex -output-directory=build categories/google.tex
+% Or include from main.tex with \input{categories/google.tex}.
+\ifdefined\QuizMaster
+\else
+  \documentclass[aspectratio=169,11pt]{beamer}
+  \input{preamble.tex}
+  \begin{document}
+\fi
+
+% ============================ Google API ==============================
+% One word per round, centered and large. No solution or overlays.
+% Starting words from the root README.md.
+\newcounter{GoogleRoundCount}
+\newcommand{\GoogleRound}[1]{%
+  \stepcounter{GoogleRoundCount}%
+  \begin{frame}{Google\hfill{\small\color{QuizRed}RUNDE \arabic{GoogleRoundCount} / 3}}
+    \centering
+    \vfill
+    {\fontsize{48}{58}\selectfont\bfseries #1\par}
+    \vfill
+  \end{frame}%
+}
+
+\QuizSectionSlide{Google}
+\GoogleRound{Wein}
+\GoogleRound{Spende}
+\GoogleRound{Wahrheit}
+
+\ifdefined\QuizMaster
+\else
+  \end{document}
+\fi

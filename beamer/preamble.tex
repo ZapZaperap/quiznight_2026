@@ -1,0 +1,82 @@
+% Shared design. Load AFTER \documentclass and BEFORE \begin{document}.
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[ngerman]{babel}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage{tabularx}
+\usepackage{etoolbox}
+\usepackage{tikz}
+\usetikzlibrary{calc}
+
+\definecolor{QuizRed}{HTML}{A42A35}
+\definecolor{QuizInk}{HTML}{262B29}
+\definecolor{QuizPaper}{HTML}{FAF8F3}
+\definecolor{QuizMuted}{HTML}{777A76}
+\setbeamercolor{normal text}{fg=QuizInk,bg=QuizPaper}
+\setbeamercolor{structure}{fg=QuizRed}
+\setbeamercolor{frametitle}{fg=QuizInk,bg=QuizPaper}
+\setbeamercolor{footline}{fg=QuizMuted,bg=QuizPaper}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{itemize item}[circle]
+% Keep the underline symmetric about the slide center.
+% Beamer positions the frame title at x ~= 0.062\paperwidth,
+% so an 0.876\paperwidth rule leaves the same margin on the right.
+% Title and question counter share these line endpoints.
+\setbeamertemplate{frametitle}{%
+  \vspace{5mm}%
+  \noindent% The frametitle already starts at Beamer's left text margin.
+  \begin{minipage}{0.876\paperwidth}%
+    \insertframetitle\par\vspace{1.5mm}%
+    {\color{QuizRed}\rule{\linewidth}{0.65pt}}%
+  \end{minipage}%
+}
+\setbeamerfont{frametitle}{size=\Large,series=\bfseries}
+\setbeamertemplate{footline}{%
+  \makebox[\paperwidth][l]{%
+    \hspace*{0.055\paperwidth}\raisebox{2.5mm}{\scriptsize QUIZNIGHT 2026}%
+    \hfill\raisebox{2.5mm}{\scriptsize\insertframenumber}%
+    \hspace*{0.075\paperwidth}%
+  }%
+}
+% Text-mode Q, so the branding uses the same sans-serif font as Beamer.
+% The hat is a small TikZ overlay; it does not affect text metrics.
+\newcommand{\QuizHat}{%
+  \begin{tikzpicture}[baseline=(letter.base)]
+    \node[inner sep=0pt,outer sep=0pt,anchor=base west] (letter) {\bfseries Q};
+    \begin{scope}[overlay]
+      \fill[QuizRed] ($(letter.north west)+(0.03em,0.08em)$)
+        -- ($(letter.north west)+(0.46em,0.64em)$)
+        -- ($(letter.north west)+(0.77em,0.07em)$) -- cycle;
+      \draw[white,line width=0.115em,line cap=round]
+        ($(letter.north west)+(0.02em,0.07em)$)
+        -- ($(letter.north west)+(0.77em,0.07em)$);
+      \fill[white] ($(letter.north west)+(0.46em,0.64em)$) circle[radius=0.10em];
+    \end{scope}
+  \end{tikzpicture}%
+}
+% Global category numbering. Reset automatically for standalone compilation.
+% Call \QuizNextCategory once per section title, and use \QuizCategoryTitle{...}
+% wherever its title is typeset (including special layouts).
+\newcounter{QuizCategoryCount}
+\newcommand{\QuizNextCategory}{\stepcounter{QuizCategoryCount}}
+\newcommand{\QuizCategoryTitle}[1]{%
+  {\color{QuizRed}\ifnum\value{QuizCategoryCount}<10 0\fi\arabic{QuizCategoryCount}}\enspace--\enspace #1%
+}
+\newsavebox{\QuizSectionTitleBox}
+\newcommand{\QuizSectionSlide}[1]{%
+ \QuizNextCategory
+ \begin{frame}[plain]
+  \vspace*{.22\paperheight}
+  \hspace*{.055\paperwidth}{\color{QuizRed}\bfseries\large KATEGORIE}\par
+  \vspace{5mm}
+  \sbox{\QuizSectionTitleBox}{{\fontsize{34}{40}\selectfont\bfseries \QuizCategoryTitle{#1}}}%
+  \hspace*{.055\paperwidth}\usebox{\QuizSectionTitleBox}\par
+  \vspace{6mm}
+  \hspace*{.055\paperwidth}{\color{QuizRed}\rule{\wd\QuizSectionTitleBox}{1.5pt}}
+  \begin{tikzpicture}[remember picture,overlay]
+   \node[anchor=north east] at ([xshift=-.065\paperwidth,yshift=-.09\paperheight]current page.north east) {\fontsize{30}{30}\selectfont\QuizHat};
+  \end{tikzpicture}
+ \end{frame}
+}

@@ -1,0 +1,99 @@
+% Standalone: pdflatex -output-directory=build categories/compression.tex
+% Master:     \input{categories/compression.tex}
+\ifdefined\QuizMaster
+\else
+  \documentclass[aspectratio=169,11pt]{beamer}
+  \input{preamble.tex}
+  \begin{document}
+\fi
+
+% =========================== Compression API ==========================
+% Every pixel art uses exactly six \PixelRow calls with row indices 0..5.
+% Each row contains six comma-separated binary values:
+%   0 = white, 1 = black.
+% Row 0 is the TOP of the picture. The art is pure TikZ/vector graphics.
+\colorlet{Pixel0}{white}
+\colorlet{Pixel1}{black}
+
+\newcommand{\PixelRow}[2]{%
+  \foreach \cell [count=\column from 0] in {#2} {%
+    \path[fill=Pixel\cell,draw=black,line width=.35pt]
+      (\column,-#1) rectangle ++(1,-1);%
+  }%
+}
+\newcommand{\PixelArt}[2][0.72cm]{%
+  \begin{tikzpicture}[x=#1,y=#1,baseline=(current bounding box.center)]
+    \fill[white] (0,0) rectangle (6,-6);% Explicit background for every pixel
+    #2
+    \draw[black,line width=.65pt] (0,0) rectangle (6,-6);
+  \end{tikzpicture}%
+}
+
+% Placeholder graphics. Swap the six rows to change any pattern.
+\newcommand{\CompressionSample}{%
+  \PixelRow{0}{0,0,1,1,0,0}
+  \PixelRow{1}{0,1,1,1,1,0}
+  \PixelRow{2}{1,1,1,1,1,1}
+  \PixelRow{3}{1,1,1,1,1,1}
+  \PixelRow{4}{0,1,1,1,1,0}
+  \PixelRow{5}{0,0,1,1,0,0}
+}
+\newcommand{\CompressionTree}{%
+  \PixelRow{0}{0,0,1,1,0,0}
+  \PixelRow{1}{0,1,1,1,1,0}
+  \PixelRow{2}{0,0,1,1,0,0}
+  \PixelRow{3}{0,1,1,1,1,0}
+  \PixelRow{4}{1,1,1,1,1,1}
+  \PixelRow{5}{0,0,1,1,0,0}
+}
+\newcommand{\CompressionSmiley}{%
+  \PixelRow{0}{0,1,1,1,1,0}
+  \PixelRow{1}{1,1,1,1,1,1}
+  \PixelRow{2}{1,1,1,1,1,1}
+  \PixelRow{3}{1,1,1,1,1,1}
+  \PixelRow{4}{1,1,1,1,1,1}
+  \PixelRow{5}{0,1,1,1,1,0}
+}
+
+% Title slide, with sample artwork. The styling is local to this category.
+\begin{frame}[plain]
+  \vspace*{.08\paperheight}
+  \hspace*{.055\paperwidth}{\color{QuizRed}\bfseries\large KATEGORIE}\par
+  \vspace{5mm}
+  \sbox{\QuizSectionTitleBox}{{\fontsize{34}{40}\selectfont\bfseries Compression}}%
+  \hspace*{.055\paperwidth}\usebox{\QuizSectionTitleBox}\par
+  \vspace{6mm}
+  \hspace*{.055\paperwidth}{\color{QuizRed}\rule{\wd\QuizSectionTitleBox}{1.5pt}}%
+  \begin{tikzpicture}[remember picture,overlay]
+    \node[anchor=north east] at ([xshift=-.065\paperwidth,yshift=-.09\paperheight]current page.north east)
+      {\fontsize{30}{30}\selectfont\QuizHat};
+  \end{tikzpicture}
+  \vspace{5mm}
+  \begin{center}\PixelArt[0.59cm]{\CompressionSample}\end{center}
+\end{frame}
+
+% Usage: \CompressionRound{<round number>}{<six-row art macro>}
+% Produces two separate slides, with no intermediate overlays.
+\newcommand{\CompressionRound}[2]{%
+  \begin{frame}{Compression\hfill{\small\color{QuizRed}RUNDE #1 / 3}}
+    \vfill
+    \begin{center}
+      {\fontsize{43}{49}\selectfont\bfseries Runde #1 / 3}
+    \end{center}
+    \vfill
+  \end{frame}
+  \begin{frame}{Compression\hfill{\small\color{QuizRed}RUNDE #1 / 3 -- AUFLÖSUNG}}
+    \vfill
+    \begin{center}\PixelArt[1.05cm]{#2}\end{center}
+    \vfill
+  \end{frame}%
+}
+
+\CompressionRound{1}{\CompressionTree}
+\CompressionRound{2}{\CompressionSmiley}
+\CompressionRound{3}{\CompressionSample}
+
+\ifdefined\QuizMaster
+\else
+  \expandafter\enddocument
+\fi
