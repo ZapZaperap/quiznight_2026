@@ -7,11 +7,10 @@
   \begin{document}
 \fi
 
-% =========================== Compression API ==========================
-% Every pixel art uses exactly six \PixelRow calls with row indices 0..5.
-% Each row contains six comma-separated binary values:
-%   0 = white, 1 = black.
-% Row 0 is the TOP of the picture. The art is pure TikZ/vector graphics.
+% Binary vector pixel art. 0 = white, 1 = black. Row 0 is TOP.
+% Each row must contain exactly N cells, numbered from left to right.
+% \PixelArt[<cell size>]{<grid size>}{<art macro>}
+% \CompressionRound{<round number>}{<grid size>}{<art macro>}
 \colorlet{Pixel0}{white}
 \colorlet{Pixel1}{black}
 
@@ -21,38 +20,105 @@
       (\column,-#1) rectangle ++(1,-1);%
   }%
 }
-\newcommand{\PixelArt}[2][0.72cm]{%
+\newcommand{\PixelArt}[3][0.72cm]{%
   \begin{tikzpicture}[x=#1,y=#1,baseline=(current bounding box.center)]
-    \fill[white] (0,0) rectangle (6,-6);% Explicit background for every pixel
-    #2
-    \draw[black,line width=.65pt] (0,0) rectangle (6,-6);
+    \fill[white] (0,0) rectangle (#2,-#2);%
+    #3%
+    \draw[black,line width=.65pt] (0,0) rectangle (#2,-#2);
   \end{tikzpicture}%
 }
 
-% Placeholder graphics. Swap the six rows to change any pattern.
-\newcommand{\CompressionSample}{%
-  \PixelRow{0}{0,0,1,1,0,0}
-  \PixelRow{1}{0,1,1,1,1,0}
-  \PixelRow{2}{1,1,1,1,1,1}
-  \PixelRow{3}{1,1,1,1,1,1}
-  \PixelRow{4}{0,1,1,1,1,0}
-  \PixelRow{5}{0,0,1,1,0,0}
+% Copy any pattern below into a round. Patterns 01--06 correspond to
+% the positions on each reference sheet, read top-left to bottom-right.
+\newcommand{\CompressionPatternFiveOne}{%
+  \PixelRow{0}{1,0,1,0,1}
+  \PixelRow{1}{1,1,0,1,1}
+  \PixelRow{2}{0,0,1,0,0}
+  \PixelRow{3}{1,0,1,1,1}
+  \PixelRow{4}{0,1,0,1,0}
 }
-\newcommand{\CompressionTree}{%
-  \PixelRow{0}{0,0,1,1,0,0}
-  \PixelRow{1}{0,1,1,1,1,0}
+\newcommand{\CompressionPatternFiveTwo}{%
+  \PixelRow{0}{1,0,0,0,0}
+  \PixelRow{1}{1,1,0,0,0}
+  \PixelRow{2}{1,0,1,0,0}
+  \PixelRow{3}{1,1,1,1,0}
+  \PixelRow{4}{1,1,0,1,1}
+}
+\newcommand{\CompressionPatternFiveThree}{%
+  \PixelRow{0}{1,0,0,0,1}
+  \PixelRow{1}{0,1,0,1,0}
+  \PixelRow{2}{0,1,1,0,0}
+  \PixelRow{3}{0,1,1,1,0}
+  \PixelRow{4}{1,1,0,1,1}
+}
+\newcommand{\CompressionPatternFiveFour}{%
+  \PixelRow{0}{1,1,0,0,1}
+  \PixelRow{1}{0,1,1,0,0}
+  \PixelRow{2}{0,0,1,1,0}
+  \PixelRow{3}{1,0,0,1,1}
+  \PixelRow{4}{1,1,0,0,1}
+}
+\newcommand{\CompressionPatternFiveFive}{%
+  \PixelRow{0}{1,1,0,1,1}
+  \PixelRow{1}{1,0,0,0,1}
+  \PixelRow{2}{0,1,1,1,0}
+  \PixelRow{3}{1,0,1,0,1}
+  \PixelRow{4}{1,1,0,1,1}
+}
+\newcommand{\CompressionPatternFiveSix}{%
+  \PixelRow{0}{1,1,1,0,0}
+  \PixelRow{1}{0,1,1,1,0}
+  \PixelRow{2}{0,0,1,1,1}
+  \PixelRow{3}{1,0,0,1,1}
+  \PixelRow{4}{1,1,0,0,1}
+}
+\newcommand{\CompressionPatternSixOne}{%
+  \PixelRow{0}{1,0,1,0,1,0}
+  \PixelRow{1}{0,1,0,1,0,1}
+  \PixelRow{2}{1,0,1,1,1,0}
+  \PixelRow{3}{0,1,0,1,0,1}
+  \PixelRow{4}{1,0,1,0,1,0}
+  \PixelRow{5}{0,1,0,0,0,1}
+}
+\newcommand{\CompressionPatternSixTwo}{%
+  \PixelRow{0}{1,1,0,0,1,1}
+  \PixelRow{1}{0,1,1,0,0,1}
   \PixelRow{2}{0,0,1,1,0,0}
+  \PixelRow{3}{1,0,0,1,1,0}
+  \PixelRow{4}{1,1,0,0,1,1}
+  \PixelRow{5}{0,1,1,0,1,1}
+}
+\newcommand{\CompressionPatternSixThree}{%
+  \PixelRow{0}{1,1,0,0,1,1}
+  \PixelRow{1}{0,1,1,0,1,0}
+  \PixelRow{2}{1,0,1,1,0,1}
   \PixelRow{3}{0,1,1,1,1,0}
-  \PixelRow{4}{1,1,1,1,1,1}
+  \PixelRow{4}{1,0,0,0,0,1}
   \PixelRow{5}{0,0,1,1,0,0}
 }
-\newcommand{\CompressionSmiley}{%
-  \PixelRow{0}{0,1,1,1,1,0}
-  \PixelRow{1}{1,1,1,1,1,1}
-  \PixelRow{2}{1,1,1,1,1,1}
-  \PixelRow{3}{1,1,1,1,1,1}
-  \PixelRow{4}{1,1,1,1,1,1}
-  \PixelRow{5}{0,1,1,1,1,0}
+\newcommand{\CompressionPatternSixFour}{%
+  \PixelRow{0}{1,1,1,0,0,0}
+  \PixelRow{1}{0,1,1,1,0,0}
+  \PixelRow{2}{0,0,1,1,1,0}
+  \PixelRow{3}{0,0,0,1,1,1}
+  \PixelRow{4}{1,0,0,0,1,1}
+  \PixelRow{5}{1,1,0,1,0,1}
+}
+\newcommand{\CompressionPatternSixFive}{%
+  \PixelRow{0}{1,1,1,1,1,1}
+  \PixelRow{1}{1,0,0,0,0,1}
+  \PixelRow{2}{1,0,1,1,0,1}
+  \PixelRow{3}{1,0,1,0,0,1}
+  \PixelRow{4}{1,0,0,1,0,1}
+  \PixelRow{5}{1,1,1,1,1,1}
+}
+\newcommand{\CompressionPatternSixSix}{%
+  \PixelRow{0}{1,0,0,0,0,1}
+  \PixelRow{1}{1,1,0,0,1,1}
+  \PixelRow{2}{0,1,1,1,1,0}
+  \PixelRow{3}{0,0,1,1,0,0}
+  \PixelRow{4}{0,1,1,1,1,0}
+  \PixelRow{5}{1,1,0,1,1,1}
 }
 
 % Title slide, with sample artwork. The styling is local to this category.
@@ -69,12 +135,12 @@
       {\fontsize{30}{30}\selectfont\QuizHat};
   \end{tikzpicture}
   \vspace{5mm}
-  \begin{center}\PixelArt[0.59cm]{\CompressionSample}\end{center}
+  \begin{center}\PixelArt[0.59cm]{6}{\CompressionPatternSixOne}\end{center}
 \end{frame}
 
-% Usage: \CompressionRound{<round number>}{<six-row art macro>}
+% Usage: \CompressionRound{<round number>}{<grid size>}{<art macro>}
 % Produces two separate slides, with no intermediate overlays.
-\newcommand{\CompressionRound}[2]{%
+\newcommand{\CompressionRound}[3]{%
   \begin{frame}{Compression\hfill{\small\color{QuizRed}RUNDE #1 / 3}}
     \vfill
     \begin{center}
@@ -84,14 +150,15 @@
   \end{frame}
   \begin{frame}{Compression\hfill{\small\color{QuizRed}RUNDE #1 / 3 -- AUFLÖSUNG}}
     \vfill
-    \begin{center}\PixelArt[1.05cm]{#2}\end{center}
+    \begin{center}\PixelArt[\dimexpr 6.3cm/#2\relax]{#2}{#3}\end{center}
     \vfill
   \end{frame}%
 }
 
-\CompressionRound{1}{\CompressionTree}
-\CompressionRound{2}{\CompressionSmiley}
-\CompressionRound{3}{\CompressionSample}
+% Examples: both formats are supported. Replace with your chosen artwork.
+\CompressionRound{1}{5}{\CompressionPatternFiveOne}
+\CompressionRound{2}{5}{\CompressionPatternFiveThree}
+\CompressionRound{3}{6}{\CompressionPatternSixThree}
 
 \ifdefined\QuizMaster
 \else
