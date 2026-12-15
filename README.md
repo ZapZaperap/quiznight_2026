@@ -82,6 +82,39 @@ Rang	Stadt	Breitengrad
 
 ## Music Quiz
 
+| Runde | Nr. | Interpret | Titel |
+| --- | --- | --- | --- |
+| 1 | 1 | John Legend | All of Me |
+| 1 | 2 | Adele | Someone Like You |
+| 1 | 3 | Cat Stevens | Father and Son |
+| 1 | 4 | Amy Winehouse | Rehab |
+| 1 | 5 | Robbie Williams | Feel |
+| 1 | 6 | Coolio | Gangsta's Paradise |
+| 1 | 7 | Queen | We Will Rock You |
+| 1 | 8 | Eminem | Love the Way You Lie |
+| 1 | 9 | K.I.Z | Hurra die Welt geht unter |
+| 1 | 10 | Green Day | Jesus of Suburbia |
+| 2 | 1 | ABBA | Dancing Queen |
+| 2 | 2 | Shakira | Hips Don't Lie |
+| 2 | 3 | Peter Fox | Haus am See |
+| 2 | 4 | Seeed | Aufstehn |
+| 2 | 5 | Kate Bush | Running Up That Hill |
+| 2 | 6 | AC/DC | Highway to Hell |
+| 2 | 7 | Linkin Park | Numb |
+| 2 | 8 | System of a Down | Toxicity |
+| 2 | 9 | Von Wegen Lisbeth | Wenn du tanzt |
+| 2 | 10 | Wir sind Helden | Denkmal |
+| 3 | 1 | James Brown | I Feel Good |
+| 3 | 2 | Lou Bega | Mambo No. 5 |
+| 3 | 3 | The Weeknd | Blinding Lights |
+| 3 | 4 | Bonnie Tyler | Holding Out for a Hero |
+| 3 | 5 | Britney Spears | Toxic |
+| 3 | 6 | The Rolling Stones | Paint It Black |
+| 3 | 7 | Michael Jackson | Beat It |
+| 3 | 8 | Taylor Swift | Shake It Off |
+| 3 | 9 | Bryan Adams | Summer of '69 |
+| 3 | 10 | Die Ärzte | Schrei nach Liebe |
+
 ## Compression Challenge: Pixel Art
 
 ## Clip Quiz

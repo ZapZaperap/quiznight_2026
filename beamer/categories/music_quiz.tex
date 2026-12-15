@@ -11,13 +11,13 @@
 % =========================== Music Quiz API ===========================
 % Each round has a short announcement slide and one overlay-based solution
 % slide. On the solution slide, the table starts empty. Each click reveals
-% one title + artist; after all eight songs, the bonus answer appears.
+% one title + artist, for ten songs in each of three rounds.
 %
 % Usage:
 % \MusicRound{%
 %   \MusicSong{Song title 1}{Artist 1}
-%   ... exactly eight songs ...
-% }{What the songs have in common}
+%   ... exactly ten songs ...
+% }
 %
 % Keep titles and artist names brief enough to fit their columns.
 \newcounter{MusicRoundCount}
@@ -31,17 +31,17 @@
   \uncover<\number\numexpr\value{MusicSongCount}+1\relax->{#2}\\[-1mm]
 }
 
-\newcommand{\MusicRound}[2]{%
+\newcommand{\MusicRound}[1]{%
   \stepcounter{MusicRoundCount}%
-  \begin{frame}{Musikquiz\hfill{\small\color{QuizRed}RUNDE \arabic{MusicRoundCount} / 2}}
+  \begin{frame}{Musikquiz\hfill{\small\color{QuizRed}RUNDE \arabic{MusicRoundCount} / 3}}
     \vfill
     \centering
     {\fontsize{44}{52}\selectfont\bfseries Runde \arabic{MusicRoundCount}\par}
     \vspace{3mm}
-    %{\color{QuizMuted}\large 8 Songs erkennen: Titel und Interpret}\par
+    %{\color{QuizMuted}\large 10 Songs erkennen: Titel und Interpret}\par
     \vfill
   \end{frame}%
-  \begin{frame}[t]{Musikquiz\hfill{\small\color{QuizRed}RUNDE \arabic{MusicRoundCount} / 2 -- AUFLÖSUNG}}
+  \begin{frame}[t]{Musikquiz\hfill{\small\color{QuizRed}RUNDE \arabic{MusicRoundCount} / 3 -- AUFLÖSUNG}}
     \vspace{1mm}
     \setcounter{MusicSongCount}{0}%
     \begingroup
@@ -52,40 +52,50 @@
         #1
       \end{tabularx}
     \endgroup\par
-    \vspace{5mm}
-    \uncover<10->{%
-      {\color{QuizRed}\rule{\linewidth}{0.7pt}}\par\vspace{2mm}
-      {\color{QuizMuted}\small BONUS -- WAS HABEN DIE SONGS GEMEINSAM?}\par\vspace{2mm}
-      {\large\bfseries #2}\par
-    }
   \end{frame}%
 }
 
 \QuizSectionSlide{Musikquiz}
 
-% ============================ Placeholder data ==========================
-% The example titles/artists are fictional placeholders, not quiz solutions.
+% ======================== Content from README.md ========================
 \MusicRound{%
-  \MusicSong{Song A}{Interpret A}
-  \MusicSong{Song B}{Interpret B}
-  \MusicSong{Song C}{Interpret C}
-  \MusicSong{Song D}{Interpret D}
-  \MusicSong{Song E}{Interpret E}
-  \MusicSong{Song F}{Interpret F}
-  \MusicSong{Song G}{Interpret G}
-  \MusicSong{Song H}{Interpret H}
-}{Alle Songs haben eine gemeinsame Eigenschaft.}
+  \MusicSong{All of Me}{John Legend}
+  \MusicSong{Someone Like You}{Adele}
+  \MusicSong{Father and Son}{Cat Stevens}
+  \MusicSong{Rehab}{Amy Winehouse}
+  \MusicSong{Feel}{Robbie Williams}
+  \MusicSong{Gangsta's Paradise}{Coolio}
+  \MusicSong{We Will Rock You}{Queen}
+  \MusicSong{Love the Way You Lie}{Eminem}
+  \MusicSong{Hurra die Welt geht unter}{K.I.Z}
+  \MusicSong{Jesus of Suburbia}{Green Day}
+}
 
 \MusicRound{%
-  \MusicSong{Song I}{Interpret I}
-  \MusicSong{Song J}{Interpret J}
-  \MusicSong{Song K}{Interpret K}
-  \MusicSong{Song L}{Interpret L}
-  \MusicSong{Song M}{Interpret M}
-  \MusicSong{Song N}{Interpret N}
-  \MusicSong{Song O}{Interpret O}
-  \MusicSong{Song P}{Interpret P}
-}{Alle Songs haben eine andere gemeinsame Eigenschaft.}
+  \MusicSong{Dancing Queen}{ABBA}
+  \MusicSong{Hips Don't Lie}{Shakira}
+  \MusicSong{Haus am See}{Peter Fox}
+  \MusicSong{Aufstehn}{Seeed}
+  \MusicSong{Running Up That Hill}{Kate Bush}
+  \MusicSong{Highway to Hell}{AC/DC}
+  \MusicSong{Numb}{Linkin Park}
+  \MusicSong{Toxicity}{System of a Down}
+  \MusicSong{Wenn du tanzt}{Von Wegen Lisbeth}
+  \MusicSong{Denkmal}{Wir sind Helden}
+}
+
+\MusicRound{%
+  \MusicSong{I Feel Good}{James Brown}
+  \MusicSong{Mambo No. 5}{Lou Bega}
+  \MusicSong{Blinding Lights}{The Weeknd}
+  \MusicSong{Holding Out for a Hero}{Bonnie Tyler}
+  \MusicSong{Toxic}{Britney Spears}
+  \MusicSong{Paint It Black}{The Rolling Stones}
+  \MusicSong{Beat It}{Michael Jackson}
+  \MusicSong{Shake It Off}{Taylor Swift}
+  \MusicSong{Summer of '69}{Bryan Adams}
+  \MusicSong{Schrei nach Liebe}{Die Ärzte}
+}
 
 \ifdefined\QuizMaster
 \else
