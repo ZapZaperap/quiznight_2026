@@ -5,6 +5,7 @@ import secrets
 from fractions import Fraction
 
 from rounds import QUESTIONS
+from matching import accepted_names, choices, music_marks, normalized, suggest
 
 
 class RuleError(ValueError):
@@ -45,11 +46,16 @@ def start(game, data, now):
     r = dict(index=data["index"], question=question, roster=roster, answers={}, scores={}, marks={}, ranks={},
              phase="open", deadline=now+seconds if seconds else None)
     kind = question["kind"]
-    if kind in ("keynes", "estimate", "turn"):
+    if kind in ("keynes", "estimate", "turn", "google"):
         points = data.get("points", [5, 3, 2, 1])
         require(isinstance(points, list) and 1 <= len(points) <= 100, "Punkteliste prüfen.")
         r["points"] = [integer(p) for p in points]
-        r["dense"] = data.get("dense") is True
+        r["dense"] = data.get("dense", True) is True
+    if kind == "google":
+        r.update(counts={}, ascending=data.get("ascending", True) is True)
+    if kind == "clip" or (question.get("log") and not any(
+            old["question"].get("log") for old in game["rounds"])):
+        r.update(phase="intro", seconds=seconds, deadline=None)
     if kind == "turn":
         require(len(roster) >= 2, "Mindestens zwei aktive Teams nötig.")
         r.update(queue=roster.copy(), history=[], pending="", deadline=now+60, turn=1)
@@ -63,6 +69,7 @@ def start(game, data, now):
         question.update(solution=labels, fields=[f"Zutat {i+1}" for i in range(len(labels))])
     if kind == "music":
         question["policy"] = text(data.get("policy", "Hauptinterpret genügt"))
+        question["strict"] = data.get("strict") is True
     game["rounds"].append(r)
 
 
@@ -73,6 +80,11 @@ def validate_answer(r, team, value):
         numeric = number(value)
         require(not q.get("log") or numeric > 0, "Für Log bitte eine positive Zahl eingeben.")
         return value.strip()
+    if kind == "google":
+        require(isinstance(value, str) and re.fullmatch(r"[a-zA-ZäöüÄÖÜßẞ]{1,200}", value),
+                "Nur Buchstaben ohne Leerzeichen eingeben.")
+        require(q["prompt"].lower() in value.lower(), f'Das Wort muss „{q["prompt"]}“ enthalten.')
+        return value
     if kind == "turn":
         value = text(value)
         require(value, "Bitte eine Antwort eingeben.")
@@ -133,6 +145,10 @@ def score_numbers(r):
         errors = {t: max(v/target, target/v) for t, v in values.items()}
     else:
         errors = {t: abs(v-target) for t, v in values.items()}
+    rank_values(r, errors)
+
+
+def rank_values(r, errors):
     previous, rank = None, 0
     for position, team in enumerate(sorted(errors, key=errors.get), 1):
         if errors[team] != previous:
@@ -154,6 +170,10 @@ def close(r):
         score_numbers(r)
     if q["kind"] == "order":
         r["scores"] = {team: len(value) for team, value in r["answers"].items()}
+    if q["kind"] == "music":
+        for team, answers in r["answers"].items():
+            r["marks"][team] = music_marks(q, answers)
+            r["scores"][team] = sum(r["marks"][team])
     if q["kind"] == "grid":
         for team, rows in r["answers"].items():
             r["scores"][team] = sum(a == b for row, key in zip(rows, q["solution"])
@@ -175,13 +195,16 @@ def decide_turn(r, data, now):
     require(r["phase"] in ("open", "timeout"))
     queue = r["queue"]
     team = queue[0]
-    entry = text(data.get("entry", "")) or r["pending"]
+    entry = r["pending"] or text(data.get("entry", ""))
     accepted = data.get("accept") is True
+    canonical = None
     if accepted:
         require(entry, "Bitte den Begriff eintragen.")
-        previous = {" ".join(h["entry"].casefold().split()) for h in r["history"] if h["accepted"]}
-        require(" ".join(entry.casefold().split()) not in previous, "Bereits genannt.")
-    r["history"].append(dict(team=team, entry=entry, accepted=accepted))
+        topic = r["question"]["prompt"]
+        canonical = text(data.get("canonical", "")) or suggest(topic, entry)
+        require(canonical in choices(topic), "Bitte einen gültigen Listeneintrag auswählen.")
+        require(normalized(canonical) not in {normalized(n) for n in accepted_names(r)}, "Bereits genannt.")
+    r["history"].append(dict(team=team, entry=entry, accepted=accepted, canonical=canonical))
     if accepted:
         queue.append(team)
     else:
@@ -220,8 +243,17 @@ def host_action(game, data, now):
                              for t, x in game["teams"].items()), "Teamname fehlt oder ist vergeben.")
         info.update(name=name, active=data.get("active") is True)
         return
-    if action == "grade":
-        grade(rounds[integer(data.get("round"), 1, len(rounds))-1], data)
+    if action in ("grade", "counts"):
+        r = rounds[integer(data.get("round"), 1, len(rounds))-1]
+        if action == "counts":
+            require(r["question"]["kind"] == "google" and r["phase"] in ("review", "shown"))
+            counts = data.get("counts")
+            require(isinstance(counts, dict) and counts.keys() == r["answers"].keys(),
+                    "Für jede Abgabe die Trefferzahl eintragen.")
+            r["counts"] = {t: integer(n, 0, 10**15) for t, n in counts.items()}
+            rank_values(r, {t: n if r["ascending"] else -n for t, n in counts.items()})
+        else:
+            grade(r, data)
         return
     require(data.get("round") == len(rounds), "Runde hat gewechselt.")
     r = rounds[-1] if rounds else None
@@ -230,7 +262,10 @@ def host_action(game, data, now):
         start(game, data, now)
         return
     require(r and data.get("phase") == r["phase"], "Spielstand geändert.")
-    if action == "close":
+    if action == "open":
+        require(r["phase"] == "intro")
+        r.update(phase="open", deadline=now+r["seconds"] if r["seconds"] else None)
+    elif action == "close":
         close(r)
     elif action == "correct":
         require(r["phase"] == "between")
@@ -238,6 +273,8 @@ def host_action(game, data, now):
         r.update(phase="correct", deadline=now+seconds if seconds else None)
     elif action == "reveal":
         require(r["phase"] == "review")
+        if r["question"]["kind"] == "google":
+            require(r["counts"].keys() == r["answers"].keys(), "Zuerst Trefferzahlen speichern.")
         r["phase"] = "shown"
     elif action == "decide":
         decide_turn(r, data, now)

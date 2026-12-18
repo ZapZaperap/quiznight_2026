@@ -18,6 +18,7 @@ from waitress import serve
 
 from game import RuleError, expire, host_action, new_game, require, submit, text
 from rounds import QUESTIONS
+from matching import ASSETS, accepted_names, choices, suggest
 
 PRIVATE = [ipaddress.ip_network(net) for net in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")]
 
@@ -45,18 +46,25 @@ def view(game, role, team):
     if not rounds or (role == "team" and not team):
         return state
     r = rounds[-1]
-    if role == "host" or r["phase"] == "shown":
-        state["current"] = r
-        return state
     q = r["question"]
-    question = {k: v for k, v in q.items() if k != "solution"}
+    if role == "host" or r["phase"] == "shown":
+        current = r.copy()
+        if q["kind"] == "turn":
+            current.update(options=list(choices(q["prompt"])), accepted=accepted_names(r))
+            if role == "host":
+                current["suggestion"] = suggest(q["prompt"], r["pending"])
+        state["current"] = current
+        return state
+    question = {k: v for k, v in q.items() if k not in ("solution", "original")}
+    if r["phase"] == "intro":
+        question = dict(kind=q["kind"], title=q["title"], log=q.get("log"))
     current = dict(question=question, phase=r["phase"], deadline=r["deadline"],
                    eligible=team in r["roster"], submitted=team in r["answers"])
     if r["phase"] == "correct":
         question["solution"] = q["solution"]
         current.update(original=r["originals"].get(team), eligible=team in r["originals"])
     if q["kind"] == "turn":
-        current.update(queue=r["queue"], history=r["history"], turn=r["turn"],
+        current.update(queue=r["queue"], roster=r["roster"], turn=r["turn"],
                        pending=bool(r["pending"]))
     state["current"] = current
     return state
@@ -108,6 +116,10 @@ def create_app(database, join_url):
     @app.get("/screen")
     def screen():
         return render_template("index.html", role="screen", join_url=join_url)
+
+    @app.get("/keynes.png")
+    def keynes():
+        return send_file(ASSETS.parent / "beamer/categories/assets/keynes_beauty_contest.png")
 
     @app.get("/qr")
     def qr():

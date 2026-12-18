@@ -2,8 +2,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from app import create_app
-from game import RuleError, close, decide_turn, expire, grade, new_game, start, submit
+from app import create_app, view
+from game import RuleError, close, decide_turn, expire, grade, host_action, new_game, start, submit
+from matching import artist_match, music_match, suggest
 from rounds import QUESTIONS
 
 
@@ -24,7 +25,7 @@ class GameTests(unittest.TestCase):
         self.assertFalse(r["scores"])
         close(r)
         self.assertEqual((r["mean"], r["target"]), ("6", "4"))
-        self.assertEqual(r["scores"], {"a": 5, "b": 5, "c": 2})
+        self.assertEqual(r["scores"], {"a": 5, "b": 5, "c": 3})
         grade(r, dict(team="a", score=3))
         self.assertEqual(r["scores"]["a"], 3)
         empty = self.begin("keynes")
@@ -40,6 +41,52 @@ class GameTests(unittest.TestCase):
             submit(r, "d", dict(phase="open", value="0"))
         close(r)
         self.assertEqual(r["ranks"], {"a": 1, "b": 1, "c": 2})
+
+    def test_google_words_and_ranking(self):
+        for ascending, dense, ranks in [(True, True, [1, 1, 2]), (True, False, [1, 1, 3]),
+                                        (False, True, [2, 2, 1])]:
+            r = self.begin("google", ascending=ascending, dense=dense)
+            for bad in ["Wein ", "Wein7", "wein!", "Glüh", "Weinø", "Rot Wein"]:
+                with self.assertRaises(RuleError):
+                    submit(r, "a", dict(phase="open", value=bad))
+            for team, word in zip("abc", ["Glühwein", "WEINglas", "Weißwein"]):
+                submit(r, team, dict(phase="open", value=word))
+            close(r)
+            host_action(self.game, dict(action="counts", round=len(self.game["rounds"]),
+                                        counts={"a": 1, "b": 1, "c": 2}), 120)
+            self.assertEqual([r["ranks"][t] for t in "abc"], ranks)
+            self.assertNotIn("d", r["scores"])
+
+    def test_canonical_turns_and_privacy(self):
+        r = self.begin("turn")
+        topic = r["question"]["prompt"]
+        self.assertEqual(suggest(topic, "Elfenbeinkueste"), "Côte d’Ivoire")
+        self.assertEqual(suggest(topic, "Ghaana"), "Ghana")
+        self.assertEqual(suggest("Pokémon der ersten Generation", "Bulbasaur"), "Bisasam")
+        submit(r, "a", dict(turn=1, phase="open", value="Ivory Coast"))
+        decide_turn(r, dict(turn=1, accept=True), 110)
+        with self.assertRaises(RuleError):
+            decide_turn(r, dict(turn=2, accept=True, entry="Elfenbeinküste"), 115)
+        self.assertEqual(r["queue"][0], "b")
+        for info in self.game["teams"].values():
+            info["name"] = "Team"
+        for role in ["team", "screen"]:
+            self.assertNotIn("history", view(self.game, role, "b")["current"])
+
+    def test_music_suggestions_and_correction(self):
+        self.assertTrue(music_match("Mambo number five", "Mambo No. 5"))
+        self.assertTrue(music_match("Dancing Quen", "Dancing Queen"))
+        self.assertFalse(music_match("Toxicity", "Toxic"))
+        self.assertFalse(music_match("", "Feel"))
+        self.assertTrue(artist_match("Rihanna ft. Eminem", "Love the Way You Lie", "Eminem", True))
+        self.assertTrue(artist_match("Eminem (feat. Rihanna)", "Love the Way You Lie", "Eminem", True))
+        self.assertFalse(artist_match("Eminem", "Love the Way You Lie", "Eminem", True))
+        r = self.begin("music")
+        submit(r, "a", dict(phase="open", value=["All of me!", "John Legend"]+[""]*18))
+        close(r)
+        self.assertEqual(r["scores"]["a"], 2)
+        grade(r, dict(team="a", marks=[False]*20, score=0))
+        self.assertEqual(r["scores"]["a"], 0)
 
     def test_correction(self):
         r = self.begin("order")

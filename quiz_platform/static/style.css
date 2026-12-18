@@ -75,6 +75,40 @@ label {font-weight:600;display:block;margin-bottom:17px}
 .item label {margin:0}
 .points {font-size:1.2em;color:var(--berry);font-weight:700;white-space:nowrap}
 .success {color:var(--fir);font-weight:700}
+.out {color:var(--berry);font-weight:700}
+.keynes {float:right;width:32%;max-height:30vh;object-fit:contain;margin:0 0 1rem 1rem}
+.panel {display:flow-root}
+.scientific {display:block;font-size:.78em;font-weight:500;overflow-wrap:anywhere}
+.logscale {position:relative;display:flex;justify-content:space-between;margin:2.5rem auto;max-width:680px;
+  background:linear-gradient(var(--berry),var(--berry)) center / 100% 2px no-repeat}
+.logscale>* {background:var(--white);padding:0 .4em;position:relative}
+.logscale strong {color:var(--berry);position:absolute;left:50%;transform:translateX(-50%)}
+.logscale strong:before,.logscale strong:after {position:absolute;font-size:.8em;bottom:110%;white-space:nowrap;color:var(--muted)}
+.logscale strong:before {content:"÷ 10";right:145%}
+.logscale strong:after {content:"× 10";left:145%}
+.questions {font-size:clamp(1rem,2.4vh,1.45rem)}
+.questions li {margin:.3em 0}
+.scroll {overflow:auto;max-width:100%;max-height:75vh}
+table {width:100%;border-spacing:0;font-size:.94rem;line-height:1.28;text-align:left}
+td,th {min-width:9rem;overflow-wrap:anywhere;padding:.48em;border-bottom:1px solid var(--line);vertical-align:middle}
+th {background:#f4f1ea}
+thead th {position:sticky;top:0;z-index:2;background:#e8ede7;color:var(--fir)}
+th:first-child {position:sticky;left:0;z-index:1;max-width:38vw}
+thead th:first-child {z-index:3}
+td s {color:var(--berry)}
+td .right,td .wrong {display:block;padding:.16em .4em;border-radius:4px}
+td .right {background:#def1e4;color:#164e3b}
+td .wrong {background:#fbe2df;color:#8a2131}
+td .fieldgrade {border:0;padding:0;gap:6px;min-height:44px}
+.answerLists {margin-top:1em;font-size:.86em}
+body[data-role=screen] main {width:min(96%,1640px)}
+body[data-role=screen] .comparison table {font-size:clamp(16px,1.95vh,26px)}
+body[data-role=screen] .comparison td {padding:.12em .35em}
+body[data-role=screen] .comparison td span {padding-block:.1em}
+body[data-role=screen] main:has(.comparison) {padding-top:14px}
+body[data-role=screen] .comparison {padding:16px}
+body[data-role=screen] .comparison th {padding:.3em}
+body[data-role=screen] .comparison .scroll {max-height:78vh}
 .qr {display:block;width:min(100%,217px);margin:8px auto}
 .joinlink {overflow-wrap:anywhere;font-weight:bold}
 .wait {padding:40px 18px}

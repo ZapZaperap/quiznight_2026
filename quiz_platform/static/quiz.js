@@ -2,7 +2,7 @@ const role = document.body.dataset.role
 const app = document.querySelector('#app')
 const notice = document.querySelector('#notice')
 const identity = document.querySelector('#identity')
-const phases = {open:'Abgabe offen', between:'Abgabe geschlossen', correct:'Korrektur', review:'Wertung', shown:'Auflösung', timeout:'Zeit abgelaufen'}
+const phases = {intro:'Einführung', open:'Abgabe offen', between:'Abgabe geschlossen', correct:'Korrektur', review:'Wertung', shown:'Auflösung', timeout:'Zeit abgelaufen'}
 let state, signature, timerOffset = 0, sending = false, offline = false
 let activeRequest
 let tab = 'live', selected = 0, past = 0, noticeTimer, dragged
@@ -76,6 +76,11 @@ async function sync(command) {
       past = 0
     }
     if (command?.action === 'start') selected = Math.min(command.index+1,result.questions.length-1)
+    if (command?.action === 'counts') {
+      message('Treffer gespeichert und Punkte berechnet.', true)
+      const saved = app.querySelector('form[data-form=counts]')
+      if (saved) delete saved.dataset.dirty
+    }
     if (command?.action === 'grade') {
       message('Wertung gespeichert.', true)
       const saved = app.querySelector(`form[data-team="${command.team}"][data-round="${command.round}"]`)
@@ -123,7 +128,7 @@ function standings() {
   const ordered = Object.entries(state.teams).sort((a,b)=>b[1].total-a[1].total)
   let rank = 0
   return `<section class="panel"><h2>Spielstand</h2>${ordered.map(([,info],i)=>{
-    if (!i || ordered[i-1][1].total !== info.total) rank=i+1
+    if (!i || ordered[i-1][1].total !== info.total) rank++
     return `<div class="item"><small>${rank}.</small> <strong class="grow">${esc(info.name)}</strong><span class="points">${info.total} P.</span></div>`
   }).join('') || '<p class="muted">Noch keine Teams angemeldet.</p>'}</section>`
 }
@@ -158,6 +163,9 @@ function inputArea(r) {
     return `<div class="${q.kind==='music'?'pair':''}">${q.fields.map(field=>
       `<label>${esc(field)}<input name="field" maxlength="200" autocomplete="off"></label>`).join('')}</div>`
   }
+  if (q.kind==='google') return `<label>Euer Wort mit „${esc(q.prompt)}“
+    <input name="value" maxlength="200" autocomplete="off" required></label>
+    <p id="wordHint" aria-live="polite">Nur Buchstaben, keine Leerzeichen.</p>`
   const numeric = q.kind !== 'turn'
   return `<label>${numeric ? esc(q.unit || 'Eure Zahl') : 'Euer Begriff'}
     <input name="value" maxlength="${numeric?40:200}" ${numeric?'inputmode="decimal"':''} required autocomplete="off"></label>
@@ -165,19 +173,23 @@ function inputArea(r) {
 }
 function heading(r) {
   const q = r.question
-  return `<div class="bar"><p class="kicker">${esc(q.title)} · ${phases[r.phase]}</p>${clock(r)}</div>
-    <h1>${esc(q.prompt)}</h1>${q.policy?`<p>${esc(q.policy)}</p>`:''}`
+  const portrait = role==='screen' && q.kind==='keynes'
+    ? '<img class="keynes" src="/keynes.png" alt="John Maynard Keynes">' : ''
+  return `${portrait}<div class="bar"><p class="kicker">${esc(q.title)} · ${phases[r.phase]}</p>${clock(r)}</div>
+    <h1>${esc(q.prompt)}</h1>${q.unit?`<p>Einheit · <strong>${esc(q.unit)}</strong></p>`:''}
+    ${q.policy?`<p>${esc(q.policy)}</p>`:''}`
 }
 function turnPanel(r) {
-  const history = r.history.filter(h=>h.accepted).map(h=>esc(h.entry))
+  const eliminated = r.roster.filter(id=>!r.queue.includes(id))
   return `<p>Am Zug · <strong>${nameOf(r.queue[0])}</strong></p>
-    <p class="muted">Aktiv · ${r.queue.map(nameOf).join(' → ')}</p>
-    <p>Genannt · ${history.join(' · ') || 'Noch keine Begriffe'}</p>`
+    <p class="success">Aktiv · ${r.queue.map(nameOf).join(' → ')}</p>
+    <p class="out">Ausgeschieden · ${eliminated.map(nameOf).join(' • ') || '–'}</p>
+    ${role==='host'?`<p>Genannt · ${r.accepted.map(esc).join(' • ') || '–'}</p>`:''}`
 }
 function solution(q) {
   if (!q.solution) return ''
   if (q.kind==='grid') return `<h3>Vorlage</h3>${grid(q.solution)}`
-  if (q.kind==='estimate') return `<p class="big">${esc(q.solution.replace('.',','))} ${esc(q.unit)}</p>`
+  if (q.kind==='estimate') return `<div class="big">${quantity(q,q.solution,true)}</div>`
   const answers = q.kind==='order' ? q.solution.map(i=>q.items[i]) : q.solution
   return `<details><summary>Richtige Lösung</summary><ol>${answers.map(a=>`<li>${esc(a)}</li>`).join('')}</ol></details>`
 }
@@ -190,16 +202,20 @@ function answerText(r,id) {
   if (q.kind==='turn') return r.ranks[id]===1 ? 'Gewonnen' : 'Ausgeschieden'
   if (q.kind==='manual') return ''
   if (a===undefined) return 'Keine Abgabe'
+  if (q.kind==='estimate') return quantity(q,a)
+  if (q.kind==='google' && id in r.counts) return `${esc(a)} · ${r.counts[id].toLocaleString('de-DE')} Treffer`
   if (q.kind==='grid') return grid(a,false,q.solution)
   if (q.kind==='order') return a.map(i=>esc(q.items[i])).join(' → ') || 'Alles gestrichen'
   if (q.fields) return a.map((v,i)=>`<div>${i+1}. ${esc(v) || '–'}</div>`).join('')
   return esc(a)
 }
 function results(r) {
+  if (['order','clip','shot','music'].includes(r.question.kind)) return comparison(r)
   return `<section class="panel">${heading(r)}${sharedResult(r)}${solution(r.question)}
-    ${[...r.roster].sort((a,b)=>(r.scores[b]||0)-(r.scores[a]||0)).map(id=>
+    ${rankedTeams(r).map(id=>
       `<div class="item"><div class="grow"><strong>${r.ranks[id]?r.ranks[id]+'. ':''}${nameOf(id)}</strong>
-      <div>${answerText(r,id)}</div></div><b class="points">${r.scores[id]||0} P.</b></div>`).join('')}</section>`
+      <div>${answerText(r,id)}</div></div><b class="points">${r.scores[id]||0} P.</b></div>`).join('')}
+    ${r.question.kind==='turn'?turnSummary(r):''}</section>`
 }
 function publicView() {
   const r = state.current
@@ -207,10 +223,13 @@ function publicView() {
   if (!screen && !state.team) return join()
   if (!r) return `<div class="${screen?'split':''}">${screen?invitation():
     '<section class="panel center wait"><p class="kicker">Angemeldet</p><h1>Ihr seid dabei!</h1><p>Die erste Runde startet gleich.</p></section>'}${standings()}</div>`
-  if (r.phase==='shown') return `<div class="${screen?'split':''}">${results(r)}${standings()}</div>`
+  if (r.phase==='intro') return intro(r.question)
+  if (r.phase==='shown') return results(r)+standings()
   const turn = r.question.kind==='turn'
   let content = ''
   if (turn) content = turnPanel(r)
+  if (screen && r.phase==='correct') content = `<ol class="questions">${r.question.solution.map(i=>`<li>${esc(r.question.items[i])}</li>`).join('')}</ol>`
+  if (screen && r.question.kind==='clip') content = `<ol class="questions">${r.question.fields.map(q=>`<li>${esc(q)}</li>`).join('')}</ol>`
   if (r.phase==='review' || r.phase==='between') content += '<p>Die Spielleitung bereitet den nächsten Schritt vor.</p>'
   else if (turn && (r.pending || r.phase==='timeout')) content += '<p>Die Spielleitung entscheidet.</p>'
   else if (!screen) {
@@ -227,16 +246,19 @@ function secondsField() {
 }
 function setup() {
   const q = state.questions[selected]
-  const ranked = ['estimate','keynes','turn'].includes(q.kind)
+  const ranked = ['estimate','keynes','turn','google'].includes(q.kind)
   return `<form class="panel" data-form="start">
     <h2>Runde starten</h2>
     <label>Aufgabe<select name="index">${state.questions.map((question,i)=>
       `<option value="${i}" ${selected===i?'selected':''}>${esc(question.title)}</option>`).join('')}</select></label>
     <p>${esc(q.prompt)}</p>
     ${q.kind==='shot'?'<label>Zutaten · eine pro Zeile<textarea rows="3" name="ingredients" required>Zutat A\nZutat B\nZutat C</textarea></label>':''}
-    ${q.kind==='music'?'<label>Regel für gemeinsame Titel<input name="policy" maxlength="200" value="Hauptinterpret genügt"></label>':''}
+    ${q.kind==='music'?`<label>Regel für gemeinsame Titel<input name="policy" maxlength="200" value="Hauptinterpret genügt"></label>
+      <label class="row"><input type="checkbox" name="strict">Bei Vorschlägen alle bekannten Mitwirkenden verlangen</label>`:''}
+    ${q.kind==='google'?`<label>Wertung<select name="direction"><option value="asc">Weniger Treffer gewinnen</option>
+      <option value="desc">Mehr Treffer gewinnen</option></select></label>`:''}
     ${ranked?`<label>Punkte ab Platz 1 · weitere Plätze 0<input name="points" required value="${esc(localStorage.getItem('points')||'5, 3, 2, 1')}"></label>
-    ${q.kind!=='turn'?`<label class="row"><input type="checkbox" name="dense" ${localStorage.getItem('dense')==='yes'?'checked':''}>Nach Gleichstand direkt weiterzählen (1, 1, 2)</label>`:''}`:''}
+    ${q.kind!=='turn'?`<label class="row"><input type="checkbox" name="dense" ${localStorage.getItem('denseRanking')!=='no'?'checked':''}>Nach Gleichstand direkt weiterzählen (1, 1, 2)</label>`:''}`:''}
     ${q.kind==='turn'?'<p>60 Sekunden pro Team · Reihenfolge nach Anmeldung.</p>':q.kind==='manual'?'':secondsField()}
     <button class="full">${q.kind==='manual'?'Punkte vergeben':'Runde starten'}</button>
     </form>`
@@ -245,10 +267,11 @@ function gradeForms(r, round) {
   const q = r.question
   return `<section class="panel"><h2>${esc(q.title)}</h2>${sharedResult(r)}${solution(q)}
     ${q.policy?`<p>${esc(q.policy)}</p>`:''}
-    ${r.roster.map(id=>{
+    ${q.kind==='google'?countForm(r,round):''}
+    ${rankedTeams(r).map(id=>{
       const marks = r.marks[id] || []
       const a = r.answers[id]
-      const controls = q.fields && a ? `${q.kind==='shot'?`<p>Genannt · ${a.map(esc).join(' / ')}</p>`:''}
+      const controls = q.kind==='music' && a ? musicReview(q,a,marks) : q.fields && a ? `${q.kind==='shot'?`<p>Genannt · ${a.map(esc).join(' / ')}</p>`:''}
         ${q.fields.map((field,i)=>`<label class="fieldgrade"><input type="checkbox" name="mark" ${marks[i]?'checked':''}>
         <span>${q.kind==='shot'?esc(q.solution[i]):`${esc(a[i])||'–'}<small>${esc(field)} · ${esc(q.solution[i])}</small>`}</span></label>`).join('')}` : answerText(r,id)
       return `<form class="grade" data-form="grade" data-team="${id}" data-round="${round}">
@@ -260,7 +283,10 @@ function gradeForms(r, round) {
 }
 function turnControl(r) {
   return `${turnPanel(r)}
-    <form data-form="decide"><label>Begriff · auch mündlich möglich<input name="entry" maxlength="200" value="${esc(r.pending)}"></label>
+    <form data-form="decide"><label>Begriff · auch mündlich möglich<input name="entry" maxlength="200" value="${esc(r.pending)}" ${r.pending?'readonly':''}></label>
+    <label>Listeneintrag<select name="canonical"><option value="">${r.pending?'Bitte auswählen':'Automatisch zuordnen'}</option>
+    ${r.options.map(name=>`<option value="${esc(name)}" ${name===r.suggestion?'selected':''}>${esc(name)}${r.accepted.includes(name)?' · bereits genannt':''}</option>`).join('')}</select></label>
+    <p id="matchStatus">${matchStatus(r.suggestion)}</p>
     <div class="row"><button name="accept" class="secondary">Akzeptieren</button>
     <button name="reject">Team scheidet aus</button>
     ${r.phase==='timeout'?button('retry','Neue 60 Sekunden'):''}</div></form>`
@@ -268,6 +294,7 @@ function turnControl(r) {
 function live() {
   const r = state.current
   if (!r || r.phase==='shown') return setup()
+  if (r.phase==='intro') return intro(r.question)+button('open','Fragen und Abgabe öffnen','')
   if (r.phase==='review') {
     const ungraded = r.roster.filter(id=>!Object.hasOwn(r.scores,id) && (r.answers[id] || r.question.kind==='manual')).length
     return `<section class="panel"><div class="bar"><h2>Wertung prüfen</h2>${button('reveal','Ergebnisse zeigen','',ungraded)}</div>
@@ -280,7 +307,7 @@ function live() {
     const ids = r.phase==='correct'?Object.keys(r.originals):r.roster
     controls = `<p>${Object.keys(r.answers).length} von ${ids.length} Abgaben</p>
       ${button('close','Abgabe schließen','')}
-      ${ids.map(id=>`<div class="item"><span class="grow">${nameOf(id)}</span>${id in r.answers?'✓ Gespeichert':'Offen'}</div>`).join('')}
+      ${ids.map(id=>`<div class="item"><strong class="grow">${nameOf(id)}</strong><div class="grow">${id in r.answers?answerText(r,id):'Offen'}</div></div>`).join('')}
       ${r.question.kind==='grid'?solution(r.question):''}`
   }
   return `<section class="panel">${heading(r)}${controls}</section>`
@@ -318,6 +345,7 @@ function render(preserve=false) {
   identity.textContent = role==='host'?'Spielleitung':role==='screen'?'Weihnachtsquiz 2026':state.teams[state.team]?.name || ''
   app.innerHTML = role==='host'?hostView():publicView()
   for (const form of unsaved) {
+    if (form.dataset.form==='decide' && state.current?.pending && !form.elements.entry.readOnly) continue
     const replacement = [...app.querySelectorAll('form')].find(other =>
       other.dataset.form===form.dataset.form && other.dataset.team===form.dataset.team &&
       other.dataset.round===form.dataset.round)
@@ -329,10 +357,13 @@ function render(preserve=false) {
 
 app.addEventListener('input',event=>{
   const form = event.target.form
+  if (event.target.name==='value' && state.current?.question.kind==='google') validateWord(event.target)
   if (form && role==='host') form.dataset.dirty='yes'
 })
 app.addEventListener('change', event=>{
   const field = event.target
+  if (field.name==='canonical') document.querySelector('#matchStatus').textContent=matchStatus(field.value)
+  if (field.name==='strict') field.form.elements.policy.value=field.checked?'Alle Mitwirkenden erforderlich':'Hauptinterpret genügt'
   if (field.name==='index') { selected=Number(field.value); render() }
   if (field.id==='past') { past=Number(field.value); render() }
   if (field.name==='mark') field.form.elements.score.value=field.form.querySelectorAll(':checked').length
@@ -378,7 +409,7 @@ app.addEventListener('click', event=>{
   if (action==='up' || action==='down') { move(i,action==='up'?i-1:i+1); return }
   if (action==='new' && !confirm('Sitzung archivieren und mit leeren Punkteständen beginnen?')) return
   if (action==='close' && !confirm('Abgabe jetzt schließen?')) return
-  if (action==='reveal' && app.querySelector('.grade[data-dirty]')) {
+  if (action==='reveal' && app.querySelector('.grade[data-dirty], [data-form=counts][data-dirty]')) {
     message('Bitte zuerst die geänderten Wertungen speichern.')
     return
   }
@@ -395,14 +426,20 @@ app.addEventListener('submit',event=>{
   if (action==='start' || action==='correct') command.seconds=Number(values.get('seconds'))
   if (action==='start') {
     command.index=selected
+    command.ascending=values.get('direction')!=='desc'
+    command.strict=values.has('strict')
     if (values.has('points')) {
       command.points=command.points.split(',').map(p=>p.trim()===''?null:Number(p))
       command.dense=values.has('dense')
       localStorage.setItem('points',values.get('points'))
-      if (state.questions[selected].kind!=='turn') localStorage.setItem('dense',command.dense?'yes':'no')
+      if (state.questions[selected].kind!=='turn') localStorage.setItem('denseRanking',command.dense?'yes':'no')
     }
   }
   if (action==='team') Object.assign(command,{team:form.dataset.team,active:values.has('active')})
+  if (action==='counts') {
+    command.round=Number(form.dataset.round)
+    command.counts=Object.fromEntries([...values].map(([id,n])=>[id, Number(n)]))
+  }
   if (action==='decide') {
     command.accept=event.submitter?.name==='accept'
     if (!command.accept && !confirm('Dieses Team ausscheiden lassen?')) return

@@ -19,6 +19,11 @@ ESTIMATES = [
     ("Wie viele Parameter hat GPT-3 (OpenAI, 2020)?", "Parameter", "175000000000"),
 ]
 
+LOG_LABELS = [
+    "20 Billiarden", "40.000", "915.103.765", "38 Billionen",
+    "402,74 Millionen Terabyte", "3,04 Billionen", "46,86 %", "175 Milliarden",
+]
+
 HISTORY = [
     "Der Eiffelturm wird eröffnet.", "Die Titanic sinkt.",
     "Der Amerikanische Bürgerkrieg endet.",
@@ -75,13 +80,14 @@ def questions():
     for index, (prompt, unit, solution) in enumerate(ESTIMATES):
         mode = "Linear" if index < 8 else "Log"
         yield dict(kind="estimate", title=f"Schätzen · {mode} {index % 8 + 1}/8",
-                   prompt=prompt, unit=unit, solution=solution, log=index >= 8)
+                   prompt=prompt, unit=unit, solution=solution, log=index >= 8,
+                   original=LOG_LABELS[index-8] if index >= 8 else None)
     yield dict(kind="order", title="Ordnen · Geschichte", items=HISTORY,
                prompt="Ältestes Ereignis zuerst", solution=[6, 2, 4, 8, 9, 0, 3, 7, 5, 1])
     yield dict(kind="order", title="Ordnen · Städte", items=CITIES,
                prompt="Von Süden nach Norden", solution=[2, 10, 4, 8, 6, 1, 9, 7, 3, 5, 0])
     for topic in ["Wein", "Spende", "Wahrheit"]:
-        yield dict(kind="manual", title=f"Google · {topic}", prompt=topic)
+        yield dict(kind="google", title=f"Google · {topic}", prompt=topic)
     for topic in ["Afrikanische Staaten", "Pokémon der ersten Generation"]:
         yield dict(kind="turn", title=f"Round it goes · {topic}", prompt=topic)
     yield dict(kind="keynes", title="Keynes’ Beauty Contest",
@@ -97,6 +103,7 @@ def questions():
                    fields=[f"{n}. {key}" for n in range(1, len(songs)+1) for key in ("Titel", "Interpret")],
                    solution=[field for song in songs for field in song])
     yield dict(kind="manual", title="Freie Punkte", prompt="Sonderwertung")
+    yield dict(kind="turn", title="Round it goes · Deutsche Meeresinseln", prompt="Deutsche Meeresinseln")
 
 
 QUESTIONS = list(questions())
