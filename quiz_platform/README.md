@@ -4,6 +4,8 @@ A local companion to `main.pdf`. The app collects team answers, runs the game an
 
 ## Start on the laptop
 
+Run the commands below from the `quiz_platform/` directory. Keep the adjacent `assets/` and `beamer/` directories available for the answer lists and Keynes portrait.
+
 The project environment is already installed. From the workspace root run
 
 ```bash
@@ -24,12 +26,18 @@ Use a separate browser profile per team. Tabs in the same profile share a team c
 
 ## Run a game
 
-1. Under **Teams**, check names and active teams. You can close registration. Each round takes a snapshot of the active roster at start. Late arrivals can play in the next round.
+1. Under **Teams**, check names and active teams. Close registration to enable **Wieder beitreten** for phones without a team cookie. Anyone on the trusted LAN can then select a registered team. All connections to a team share one answer per phase. Late arrivals can play in the next round.
 2. Under **Spiel**, choose the prompt from the PDF sequence and start it. Numbers use the displayed units. Use commas or decimal points without thousands separators. Set a deadline in seconds or 0 for manual close. The laptop enforces deadlines, even after restart.
 3. **Abgabe schließen** freezes submissions. For **Ordnen**, start the separate correction phase, then close it too. Teams can use arrows to order items or drag with a mouse. During correction they can strike items from their own original order. Only correctly ordered subsequences are accepted.
 4. Review the scores. For **Clip Quiz** and **Musikquiz**, tick the accepted fields. For **Mystery Shot**, tick each recognized reference ingredient once, regardless of the order or spelling in the team's answer. Edit any total directly if needed. Click **Speichern** on each changed team. Automatic results are already saved.
 5. **Ergebnisse zeigen** publishes the answers and points to everyone. Use **Wertungen** to correct earlier results. Changes to published scores immediately update the totals. Each point entry replaces that team's previous award for the round. For separate bonus or penalty points, select **Freie Punkte**.
-6. In **Round it goes**, the team can type a term or the host can enter a spoken answer. A submitted term stops the 60-second clock. The host accepts or eliminates and the next turn begins. On timeout, the host may also grant another 60 seconds. Check aliases and semantic duplicates against the visible history. The last team wins.
+6. In **Round it goes**, a submitted term stops the 60-second clock. Review the proposed list entry or select another before accepting. For spoken answers, enter the term and select its list entry. Duplicate entries cannot be accepted. The host decides whether to eliminate the team or grant another 60 seconds after timeout. Only the host sees the history until reveal.
+
+The first logarithmic estimate and each clip begin with an introduction. **Fragen und Abgabe öffnen** starts the timer and shows the question content. Dense ranking (1, 1, 2) is the default. Clear the checkbox for 1, 1, 3. The host browser remembers your selection.
+
+**Google** accepts one German word containing the displayed string. Choose the ranking direction before starting. Enter all hit counts after closing, then calculate before applying manual overrides. Recalculation replaces awards for submitted words.
+
+**Musikquiz** suggests and scores title and artist matches on close. Review both checkboxes per song. The strict checkbox requires known featured artists in the local list in `matching.py`. The text field explains your policy to teams. Mark changes take effect after **Speichern**.
 
 **Compression** uses the three patterns from PDF pages 91, 93 and 95. Show the private reference to champions separately. Teams tap pixels. Red crosses mark mismatches after reveal. **Clip Quiz** collects the ten answers as one form. Close the form before projecting the answer slides. Enter the actual **Mystery Shot** ingredients before starting that round.
 
@@ -37,7 +45,7 @@ Use a separate browser profile per team. Tabs in the same profile share a team c
 
 Stop with Ctrl+C. Restart with the same command and database path to resume. The laptop stores one JSON snapshot per session in SQLite (`quiz.sqlite3` by default). Accepted submissions, configured rounds, timers, team identity, and saved grades survive restart. Unsent form edits live in the browser. Use the same browser profile and laptop address to rejoin. An expired deadline is processed on the next request. Clients poll about every 1.5 seconds.
 
-**Teams → Neue Sitzung beginnen** archives the current session and starts an empty one after confirmation. The app opens the latest session. To keep an independently restartable copy, copy the database while the server is stopped and select the copy with `--db`. Keep the file private as it includes solutions and team data.
+**Teams → Neue Sitzung beginnen** archives the current session and starts an empty one. Under **Archiv**, inspect a saved game or select **Als Kopie fortsetzen**. This archives the current game and starts a new copy of the selected snapshot. Timers paused during archiving continue with their remaining time. Older archives use the original deadline. Keep the database private as it includes solutions and team data.
 
 ## Fresh installation
 
