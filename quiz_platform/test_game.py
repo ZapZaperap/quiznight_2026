@@ -151,6 +151,17 @@ class GameTests(unittest.TestCase):
         decide_turn(r, dict(turn=4, accept=False), 308)
         self.assertEqual(r["ranks"], {"a": 4, "c": 3, "d": 2, "b": 1})
 
+    def test_google_zero_results_share_last_rank(self):
+        for ascending, expected in [(True, [3, 2, 1, 3]), (False, [3, 1, 2, 3])]:
+            r = self.begin("google", ascending=ascending)
+            for team in r["roster"]:
+                submit(r, team, dict(phase="open", value="Rotwein"))
+            close(r)
+            host_action(self.game, dict(action="counts", round=len(self.game["rounds"]),
+                                        counts={"a": 0, "b": 20, "c": 1, "d": 0}), 120)
+            self.assertEqual([r["ranks"][t] for t in "abcd"], expected)
+            self.assertEqual(r["scores"]["a"], r["scores"]["d"])
+
     def test_paused_archive_clock(self):
         with tempfile.TemporaryDirectory() as folder, patch("app.time.time") as clock:
             clock.return_value = 100

@@ -251,7 +251,8 @@ def host_action(game, data, now):
             require(isinstance(counts, dict) and counts.keys() == r["answers"].keys(),
                     "Für jede Abgabe die Trefferzahl eintragen.")
             r["counts"] = {t: integer(n, 0, 10**15) for t, n in counts.items()}
-            rank_values(r, {t: n if r["ascending"] else -n for t, n in counts.items()})
+            # Zero hits always come after all positive counts, with a shared rank.
+            rank_values(r, {t: (n == 0, n if r["ascending"] else -n) for t, n in counts.items()})
         else:
             grade(r, data)
         return

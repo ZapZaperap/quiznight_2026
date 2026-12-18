@@ -35,7 +35,7 @@ Use a separate browser profile per team. Tabs in the same profile share a team c
 
 The first logarithmic estimate and each clip begin with an introduction. **Fragen und Abgabe öffnen** starts the timer and shows the question content. Dense ranking (1, 1, 2) is the default. Clear the checkbox for 1, 1, 3. The host browser remembers your selection.
 
-**Google** accepts one German word containing the displayed string. Choose the ranking direction before starting. Enter all hit counts after closing, then calculate before applying manual overrides. Recalculation replaces awards for submitted words.
+**Google** accepts one German word containing the displayed string. Choose the ranking direction before starting. Teams with zero hits share last place in either direction. Enter all hit counts after closing, then calculate before applying manual overrides. Recalculation replaces awards for submitted words.
 
 **Musikquiz** suggests and scores title and artist matches on close. Review both checkboxes per song. The strict checkbox requires known featured artists in the local list in `matching.py`. The text field explains your policy to teams. Mark changes take effect after **Speichern**.
 

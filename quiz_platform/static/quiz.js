@@ -174,7 +174,7 @@ function inputArea(r) {
       `<label>${esc(field)}<input name="field" maxlength="200" autocomplete="off"></label>`).join('')}</div>`
   }
   if (q.kind==='google') return `<label>Euer Wort mit „${esc(q.prompt)}“
-    <input name="value" maxlength="200" autocomplete="off" required></label>
+    <input name="value" type="text" inputmode="text" autocapitalize="none" maxlength="200" autocomplete="off" required></label>
     <p id="wordHint" aria-live="polite">Nur Buchstaben, keine Leerzeichen.</p>`
   const numeric = q.kind !== 'turn'
   return `<label>${numeric ? esc(q.unit || 'Eure Zahl') : 'Euer Begriff'}
