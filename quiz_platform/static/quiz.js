@@ -294,8 +294,9 @@ function gradeForms(r, round) {
 function turnControl(r) {
   return `${turnPanel(r)}
     <form data-form="decide"><label>Begriff · auch mündlich möglich<input name="entry" maxlength="200" value="${esc(r.pending)}" ${r.pending?'readonly':''}></label>
-    <label>Listeneintrag<select name="canonical"><option value="">${r.pending?'Bitte auswählen':'Automatisch zuordnen'}</option>
-    ${r.options.map(name=>`<option value="${esc(name)}" ${name===r.suggestion?'selected':''}>${esc(name)}${r.accepted.includes(name)?' · bereits genannt':''}</option>`).join('')}</select></label>
+    <label>Liste durchsuchen<input type="search" name="filter" placeholder="Name oder alternative Schreibweise" autocomplete="off"></label>
+    <label>Listeneintrag<select name="canonical">${matchOptions(r)}</select></label>
+    <p class="muted" id="variants"></p>
     <p id="matchStatus">${matchStatus(r.suggestion)}</p>
     <div class="row"><button name="accept" class="secondary">Akzeptieren</button>
     <button name="reject">Team scheidet aus</button>
@@ -361,18 +362,25 @@ function render(preserve=false) {
       other.dataset.round===form.dataset.round)
     if (replacement) replacement.replaceWith(form)
   }
+  const canonical = app.querySelector('select[name=canonical]')
+  if (canonical) updateMatch(canonical)
   if (focus?.isConnected && focus!==document.body) focus.focus({preventScroll:true})
   tick()
 }
 
 app.addEventListener('input',event=>{
   const form = event.target.form
+  if (event.target.name==='filter') {
+    const select = form.elements.canonical
+    select.innerHTML = matchOptions(state.current,event.target.value)
+    updateMatch(select)
+  }
   if (event.target.name==='value' && state.current?.question.kind==='google') validateWord(event.target)
   if (form && role==='host') form.dataset.dirty='yes'
 })
 app.addEventListener('change', event=>{
   const field = event.target
-  if (field.name==='canonical') document.querySelector('#matchStatus').textContent=matchStatus(field.value)
+  if (field.name==='canonical') updateMatch(field)
   if (field.name==='strict') field.form.elements.policy.value=field.checked?'Alle Mitwirkenden erforderlich':'Hauptinterpret genügt'
   if (field.name==='index') { selected=Number(field.value); render() }
   if (field.id==='past') { past=Number(field.value); render() }
@@ -460,6 +468,10 @@ app.addEventListener('submit',event=>{
   }
   if (action==='decide') {
     command.accept=event.submitter?.name==='accept'
+    if (command.accept && command.filter && !command.canonical) {
+      message('Bitte einen Listeneintrag auswählen.')
+      return
+    }
   }
   if (action==='grade') {
     command.score=Number(command.score)

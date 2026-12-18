@@ -29,9 +29,26 @@ def choices(topic):
     with (ASSETS / filename).open(encoding="utf-8-sig", newline="") as stream:
         rows = csv.reader(stream, delimiter=";")
         next(rows)
-        return {row[columns[0]]: {normalized(alias) for i in columns
-                                  for alias in row[i].split(";") if alias.strip()}
-                for row in rows if row}
+        entries = {}
+        for row in rows:
+            if not row:
+                continue
+            name = row[columns[0]].strip()
+            if name in ("Nidoran♀", "Nidoran♂"):
+                name = "Nidoran"
+            variants = entries.setdefault(name, [name])
+            for column in columns:
+                for alias in row[column].split(";"):
+                    alias = alias.strip()
+                    if alias and alias not in variants:
+                        variants.append(alias)
+        return entries
+
+
+@lru_cache
+def normalized_choices(topic):
+    return {name: {normalized(v) for v in variants}
+            for name, variants in choices(topic).items()}
 
 
 def similarity(a, b):
@@ -43,7 +60,7 @@ def suggest(topic, value):
     query = normalized(value)
     if not query:
         return None
-    entries = choices(topic)
+    entries = normalized_choices(topic)
     for name, aliases in entries.items():
         if query in aliases:
             return name
@@ -57,8 +74,12 @@ def suggest(topic, value):
 
 def accepted_names(r):
     topic = r["question"]["prompt"]
-    return [h.get("canonical") or suggest(topic, h["entry"]) or h["entry"]
-            for h in r["history"] if h["accepted"]]
+    names = []
+    for h in r["history"]:
+        if h["accepted"]:
+            name = h.get("canonical") or suggest(topic, h["entry"]) or h["entry"]
+            names.append("Nidoran" if name in ("Nidoran♀", "Nidoran♂") else name)
+    return names
 
 
 ALTERNATIVES = {

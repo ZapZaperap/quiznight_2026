@@ -105,6 +105,28 @@ function countForm(r, round) {
     <button>Treffer speichern & berechnen</button></form>`
 }
 
+function searchKey(value) {
+  return value.toLowerCase().replaceAll('ä','ae').replaceAll('ö','oe').replaceAll('ü','ue')
+    .replaceAll('ß','ss').normalize('NFKD').replace(/[^\p{L}\p{N}♂♀]/gu,'')
+}
+
+function matchOptions(r, filter='') {
+  const query = searchKey(filter)
+  const matches = r.options.filter(name=>r.variants[name].some(v=>searchKey(v).includes(query)))
+  const selected = query ? matches[0] : r.suggestion
+  const prompt = !matches.length?'Keine Treffer':r.pending?'Bitte auswählen':'Automatisch zuordnen'
+  return `<option value="">${prompt}</option>` + matches.map(name=>{
+    const label = r.variants[name].join(' · ')
+    return `<option value="${esc(name)}" ${name===selected?'selected':''}>${esc(label)}${r.accepted.includes(name)?' · bereits genannt':''}</option>`
+  }).join('')
+}
+
+function updateMatch(select) {
+  const aliases = state.current.variants[select.value]?.slice(1) || []
+  document.querySelector('#variants').textContent = aliases.length ? 'Auch · '+aliases.join(' · ') : ''
+  document.querySelector('#matchStatus').textContent = matchStatus(select.value)
+}
+
 function matchStatus(name) {
   if (!name) return 'Kein Vorschlag ausgewählt.'
   return state.current.accepted.includes(name)?'Bereits genannt · anderes Ergebnis wählen oder ablehnen':'Noch nicht genannt'

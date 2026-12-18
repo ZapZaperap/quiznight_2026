@@ -5,7 +5,7 @@ from pathlib import Path
 
 from app import create_app, view
 from game import RuleError, close, decide_turn, expire, grade, host_action, new_game, start, submit
-from matching import artist_match, music_match, suggest
+from matching import LISTS, artist_match, choices, music_match, suggest
 from rounds import QUESTIONS
 
 
@@ -168,6 +168,22 @@ class GameTests(unittest.TestCase):
                                         counts={"a": 0, "b": 20, "c": 1, "d": 0}), 120)
             self.assertEqual([r["ranks"][t] for t in "abcd"], expected)
             self.assertEqual(r["scores"]["a"], r["scores"]["d"])
+
+    def test_csv_variants_and_nidoran(self):
+        for topic in LISTS:
+            for name, variants in choices(topic).items():
+                for alias in variants:
+                    self.assertEqual(suggest(topic, alias), name)
+        topic = "Pokémon der ersten Generation"
+        self.assertEqual(len(choices(topic)), 150)
+        self.assertEqual(set(choices(topic)["Nidoran"]), {"Nidoran", "Nidoran♀", "Nidoran♂"})
+        index = next(i for i, q in enumerate(QUESTIONS) if q["prompt"] == topic)
+        start(self.game, dict(index=index), 100)
+        r = self.game["rounds"][-1]
+        host_action(self.game, dict(action="open", phase="intro", round=1), 101)
+        decide_turn(r, dict(turn=1, accept=True, entry="Nidoran♀"), 102)
+        with self.assertRaises(RuleError):
+            decide_turn(r, dict(turn=2, accept=True, entry="Nidoran♂"), 103)
 
     def test_paused_archive_clock(self):
         with tempfile.TemporaryDirectory() as folder, patch("app.time.time") as clock:

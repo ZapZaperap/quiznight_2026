@@ -53,6 +53,7 @@ def view(game, role, team):
             current.update(options=list(choices(q["prompt"])), accepted=accepted_names(r))
             if role == "host":
                 current["suggestion"] = suggest(q["prompt"], r["pending"])
+                current["variants"] = choices(q["prompt"])
         state["current"] = current
         return state
     question = {k: v for k, v in q.items() if k not in ("solution", "original")}
