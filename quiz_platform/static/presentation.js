@@ -25,6 +25,8 @@ function errorPlot(title, formula, errors, max) {
 }
 
 function intro(q) {
+  if (q.kind==='turn') return `<section class="panel center wait"><p class="kicker">Round it goes</p>
+    <h1>${esc(q.prompt)}</h1><p>60 Sekunden pro Zug · Jeder Begriff zählt nur einmal.</p></section>`
   if (q.kind==='clip') return `<section class="panel center wait"><p class="kicker">Video</p>
     <h1>Clip Quiz</h1><p>Schaut euch zuerst den Clip an.</p></section>`
   return `<section class="panel center estimateIntro"><p class="kicker">Schätzen · Runde 2</p>

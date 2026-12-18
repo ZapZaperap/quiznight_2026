@@ -60,6 +60,7 @@ class GameTests(unittest.TestCase):
 
     def test_canonical_turns_and_privacy(self):
         r = self.begin("turn")
+        host_action(self.game, dict(action="open", phase="intro", round=1), 100)
         topic = r["question"]["prompt"]
         self.assertEqual(suggest(topic, "Elfenbeinkueste"), "Côte d’Ivoire")
         self.assertEqual(suggest(topic, "Ghaana"), "Ghana")
@@ -139,6 +140,12 @@ class GameTests(unittest.TestCase):
 
     def test_turn_decisions(self):
         r = self.begin("turn")
+        self.assertEqual(r["phase"], "intro")
+        self.assertFalse(expire(r, 1000))
+        self.assertIsNone(r["deadline"])
+        self.assertFalse(r["queue"])
+        host_action(self.game, dict(action="open", phase="intro", round=1), 100)
+        self.assertEqual(r["deadline"], 160)
         self.assertTrue(expire(r, 160))
         self.assertEqual(r["phase"], "timeout")
         decide_turn(r, dict(turn=1, accept=False), 162)

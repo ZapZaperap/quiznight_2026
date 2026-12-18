@@ -58,7 +58,7 @@ def start(game, data, now):
         r.update(phase="intro", seconds=seconds, deadline=None)
     if kind == "turn":
         require(len(roster) >= 2, "Mindestens zwei aktive Teams nötig.")
-        r.update(queue=roster.copy(), history=[], pending="", deadline=now+60, turn=1)
+        r.update(phase="intro", queue=[], history=[], pending="", deadline=None, turn=0)
     if kind == "manual":
         r.update(phase="review", deadline=None)
     if kind == "shot":
@@ -265,7 +265,10 @@ def host_action(game, data, now):
     require(r and data.get("phase") == r["phase"], "Spielstand geändert.")
     if action == "open":
         require(r["phase"] == "intro")
-        r.update(phase="open", deadline=now+r["seconds"] if r["seconds"] else None)
+        if r["question"]["kind"] == "turn":
+            r.update(phase="open", queue=r["roster"].copy(), turn=1, deadline=now+60)
+        else:
+            r.update(phase="open", deadline=now+r["seconds"] if r["seconds"] else None)
     elif action == "close":
         close(r)
     elif action == "correct":

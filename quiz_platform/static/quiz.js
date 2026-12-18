@@ -304,7 +304,7 @@ function turnControl(r) {
 function live() {
   const r = state.current
   if (!r || r.phase==='shown') return setup()
-  if (r.phase==='intro') return intro(r.question)+button('open','Fragen und Abgabe öffnen','')
+  if (r.phase==='intro') return intro(r.question)+button('open',r.question.kind==='turn'?'Ersten Zug starten':'Fragen und Abgabe öffnen','')
   if (r.phase==='review') {
     const ungraded = r.roster.filter(id=>!Object.hasOwn(r.scores,id) && (r.answers[id] || r.question.kind==='manual')).length
     return `<section class="panel"><div class="bar"><h2>Wertung prüfen</h2>${button('reveal','Ergebnisse zeigen','',ungraded)}</div>

@@ -58,6 +58,8 @@ def view(game, role, team):
     question = {k: v for k, v in q.items() if k not in ("solution", "original")}
     if r["phase"] == "intro":
         question = dict(kind=q["kind"], title=q["title"], log=q.get("log"))
+        if q["kind"] == "turn":
+            question["prompt"] = q["prompt"]
     current = dict(question=question, phase=r["phase"], deadline=r["deadline"],
                    eligible=team in r["roster"], submitted=team in r["answers"])
     if r["phase"] == "correct":
