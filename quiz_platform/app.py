@@ -42,7 +42,7 @@ def view(game, role, team):
     state = dict(game=game["id"], teams=teams, team=team, number=len(rounds),
                  locked=game["locked"], current=None)
     if role == "host":
-        state.update(rounds=rounds, questions=QUESTIONS)
+        state.update(rounds=rounds, questions=QUESTIONS, remaining=game.get("remaining"))
     if not rounds or (role == "team" and not team):
         return state
     r = rounds[-1]
@@ -72,6 +72,13 @@ def view(game, role, team):
 
 def digest(token):
     return hashlib.sha256(token.encode()).hexdigest()
+
+
+def read_archive(db, archive_id):
+    row = db.execute("SELECT state FROM games WHERE id=? AND id < (SELECT max(id) FROM games)",
+                     (archive_id,)).fetchone()
+    require(row, "Archivierte Sitzung nicht gefunden.")
+    return json.loads(row[0])
 
 
 def create_app(database, join_url):
@@ -121,6 +128,21 @@ def create_app(database, join_url):
     def keynes():
         return send_file(ASSETS.parent / "beamer/categories/assets/keynes_beauty_contest.png")
 
+    @app.get("/archives")
+    def archives():
+        check_host()
+        with closing(sqlite3.connect(database)) as db:
+            if "id" in request.args:
+                game = read_archive(db, request.args["id"])
+                return jsonify(view(game, "host", None))
+            rows = db.execute("SELECT id, state FROM games ORDER BY id DESC LIMIT -1 OFFSET 1")
+            summaries = []
+            for key, raw in rows:
+                game = json.loads(raw)
+                summaries.append(dict(id=key, teams=[t["name"] for t in game["teams"].values()],
+                                      rounds=len(game["rounds"])))
+            return jsonify(summaries)
+
     @app.get("/qr")
     def qr():
         image = io.BytesIO()
@@ -146,19 +168,40 @@ def create_app(database, join_url):
             row_id, raw = db.execute("SELECT id, state FROM games ORDER BY id DESC LIMIT 1").fetchone()
             game = json.loads(raw)
             teams = game["teams"]
-            team = next((t for t, info in teams.items() if info["key"] == digest(token)), None)
+            key = digest(token)
+            team = next((t for t, info in teams.items()
+                         if info["key"] == key or key in info.get("connections", [])), None)
             now = time.time()
             changed = expire(game["rounds"][-1] if game["rounds"] else None, now)
             if request.method == "POST":
                 data = request.get_json()
                 require(isinstance(data, dict) and data.get("game") == game["id"], "Die Sitzung hat gewechselt.")
                 if role == "host":
-                    if data.get("action") == "new":
-                        game = new_game()
+                    if data.get("action") in ("new", "resume"):
+                        if game["rounds"] and game["rounds"][-1]["deadline"] is not None:
+                            game["remaining"] = game["rounds"][-1]["deadline"] - now
+                        db.execute("UPDATE games SET state=? WHERE id=?", (json.dumps(game), row_id))
+                        if data["action"] == "resume":
+                            require(type(data.get("archive")) is int)
+                            game = read_archive(db, data["archive"])
+                            game["id"] = secrets.token_hex(8)
+                            if "remaining" in game:
+                                game["rounds"][-1]["deadline"] = now + game.pop("remaining")
+                            elif game["rounds"]:
+                                expire(game["rounds"][-1], now)
+                        else:
+                            game = new_game()
                         row_id = db.execute("INSERT INTO games(state) VALUES ('{}')").lastrowid
                         team = None
                     else:
                         host_action(game, data, now)
+                elif data.get("action") == "rejoin":
+                    team_id = data.get("team")
+                    require(not team and game["locked"] and isinstance(team_id, str)
+                            and team_id in teams, "Bitte ein angemeldetes Team auswählen.")
+                    team = team_id
+                    issued = secrets.token_urlsafe(32)
+                    teams[team].setdefault("connections", []).append(digest(issued))
                 elif data.get("action") == "join":
                     require(not team and not game["locked"], "Anmeldung geschlossen oder bereits angemeldet.")
                     name = text(data.get("name"), 36)

@@ -1,5 +1,6 @@
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 from app import create_app, view
@@ -88,6 +89,41 @@ class GameTests(unittest.TestCase):
         grade(r, dict(team="a", marks=[False]*20, score=0))
         self.assertEqual(r["scores"]["a"], 0)
 
+    def test_rejoin_and_resume_copy(self):
+        with tempfile.TemporaryDirectory() as folder:
+            app = create_app(Path(folder)/"game.sqlite3", "http://localhost/")
+            host, first, second = [app.test_client() for _ in range(3)]
+            game = host.get("/api/host").json["game"]
+
+            def post(client, action, **data):
+                return client.post("/api/host" if client is host else "/api/team",
+                                   json=dict(action=action, game=game, **data), headers={"X-Quiznight":"1"})
+
+            team = post(first, "join", name="One").json["team"]
+            post(host, "lock", locked=True)
+            post(host, "start", round=0, index=8, seconds=100)
+            intro = first.get("/api/team").json["current"]
+            self.assertEqual(intro["phase"], "intro")
+            self.assertIsNone(intro["deadline"])
+            post(host, "open", round=1, phase="intro")
+            post(first, "answer", phase="open", round=1, value="100")
+            self.assertNotIn("original", host.get("/api/screen").json["current"]["question"])
+            recovered = post(second, "rejoin", team=team).json
+            self.assertTrue(recovered["current"]["submitted"])
+            self.assertEqual(first.get("/api/team").json["team"], team)
+            self.assertEqual(post(second, "answer", phase="open", round=1, value="200").status_code, 409)
+            post(host, "close", round=1, phase="open")
+            post(host, "reveal", round=1, phase="review")
+            self.assertEqual(second.get("/api/team").json["teams"][team]["total"], 5)
+            game = post(host, "new").json["game"]
+            post(host, "resume", archive=1)
+            game = host.get("/api/host").json["game"]
+            post(host, "grade", round=1, team=team, score=9)
+            self.assertEqual(first.get("/api/team").json["teams"][team]["total"], 9)
+            self.assertEqual(host.get("/archives?id=1").json["teams"][team]["total"], 5)
+            self.assertEqual(len(host.get("/archives").json), 2)
+            self.assertEqual(host.get("/archives", environ_base={"REMOTE_ADDR":"192.168.1.5"}).status_code, 403)
+
     def test_correction(self):
         r = self.begin("order")
         r["question"].update(items=list("ABCDE"), solution=[0, 1, 2, 3, 4])
@@ -114,6 +150,25 @@ class GameTests(unittest.TestCase):
         decide_turn(r, dict(turn=3, accept=False), 307)
         decide_turn(r, dict(turn=4, accept=False), 308)
         self.assertEqual(r["ranks"], {"a": 4, "c": 3, "d": 2, "b": 1})
+
+    def test_paused_archive_clock(self):
+        with tempfile.TemporaryDirectory() as folder, patch("app.time.time") as clock:
+            clock.return_value = 100
+            client = create_app(Path(folder)/"test.sqlite3", "http://localhost/").test_client()
+            game = client.get("/api/host").json["game"]
+
+            def post(role, **data):
+                return client.post("/api/"+role, json=dict(game=game, **data),
+                                   headers={"X-Quiznight":"1"}).json
+
+            post("team", action="join", name="A")
+            post("host", action="start", index=0, round=0, seconds=60)
+            clock.return_value = 115
+            game = post("host", action="new")["game"]
+            clock.return_value = 300
+            resumed = post("host", action="resume", archive=1)
+            self.assertEqual(resumed["current"]["deadline"], 345)
+            self.assertEqual(client.get("/archives?id=1").json["remaining"], 45)
 
     def test_restart_and_privacy(self):
         with tempfile.TemporaryDirectory() as folder:

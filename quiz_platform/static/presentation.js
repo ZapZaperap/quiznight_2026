@@ -103,3 +103,48 @@ function turnSummary(r) {
   return `<div class="answerLists"><h3>Akzeptiert</h3><p>${accepted.join(' • ') || '–'}</p>
     <h3>Nicht genannt</h3><p>${remaining.map(esc).join(' • ') || '–'}</p></div>`
 }
+
+let archives = [], preview, archiveId
+async function loadArchive(id) {
+  archiveId = id
+  preview = null
+  try {
+    const response = await fetch(id?`/archives?id=${id}`:'/archives')
+    if (!response.ok) throw new Error()
+    const result = await response.json()
+    if (tab!=='archive' || archiveId!==id) return
+    if (id) preview = result
+    else archives = result
+    render()
+  } catch {
+    message('Archiv konnte nicht geladen werden.')
+  }
+}
+
+function archivePanel() {
+  if (!preview) return `<section class="panel"><h2>Archiv</h2>
+    ${archives.map(a=>`<div class="item"><div class="grow">Spiel ${a.id} · ${a.rounds} Runden<br>
+    <small>${a.teams.map(esc).join(', ') || 'Keine Teams'}</small></div>
+    ${button('inspect','Ansehen','secondary',a.id)}</div>`).join('') || '<p>Keine archivierten Spiele.</p>'}</section>`
+  const name = id=>esc(preview.teams[id]?.name)
+  const rounds = preview.rounds.map((r,i)=>{
+    const entries = r.roster.map(id=>{
+      const answer = r.question.kind==='turn'?'':answerText(r,id)
+      const marks = r.marks[id]?.map((ok,j)=>ok?esc(r.question.solution[j]):'').filter(Boolean)
+      const original = r.originals?.[id]?.map(n=>esc(r.question.items[n])).join(' → ')
+      return `<div class="item"><div class="grow"><b>${name(id)}</b> · ${r.scores[id]??'–'} P.
+        ${original?`<p>Original · ${original}</p>`:''}<div>${answer}</div>
+        ${marks?`<small>Gewertet · ${marks.join(' • ') || '–'}</small>`:''}</div></div>`
+    })
+    const history = (r.history||[]).map(h=>`${name(h.team)} · ${esc(h.entry)} ${h.accepted?'✓':'×'}`)
+    return `<details><summary>${i+1}. ${esc(r.question.title)} · ${phases[r.phase]}</summary>
+      <p>${esc(r.question.prompt)}</p>${solution(r.question)}${sharedResult(r)}
+      ${entries.join('')}${history.join(' • ')}
+      ${r.queue?`<p>Aktiv · ${r.queue.map(name).join(' → ')} · ${esc(r.pending)}</p>`:''}</details>`
+  })
+  return `<section class="panel"><div class="bar">${button('tab','← Archiv','secondary','archive')}
+    <h2>Spiel ${archiveId}</h2>${button('resume','Als Kopie fortsetzen','',archiveId)}</div>
+    <p>Anmeldung ${preview.locked?'geschlossen':'offen'}</p>
+    ${preview.remaining!=null?`<p>Verbleibende Zeit · ${Math.ceil(preview.remaining)} Sekunden</p>`:''}
+    ${rounds.join('')}</section>${standings(preview.teams)}`
+}

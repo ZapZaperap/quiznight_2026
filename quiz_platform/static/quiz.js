@@ -115,8 +115,11 @@ async function sync(command) {
 function join() {
   return `<div class="wordmark"><span class="hat"></span>Quiznight</div>
     <p class="subtitle">Weihnachtsquiz 2026</p>
-    <form class="panel" data-form="join">
-    ${state.locked ? '<h2>Anmeldung geschlossen</h2><p>Bitte meldet euch bei der Spielleitung.</p>' :
+    <form class="panel" data-form="${state.locked?'rejoin':'join'}">
+    ${state.locked ? `<label>Zurück ins Spiel<select name="team" required>
+      <option value="">Euer Team auswählen</option>
+      ${Object.keys(state.teams).map(id=>`<option value="${id}">${nameOf(id)}</option>`).join('')}
+      </select></label><button class="full">Wieder beitreten</button>` :
     `<label>Euer Teamname<input name="name" autocomplete="off" placeholder="z. B. Die Zimtsterne" maxlength="36" required></label>
     <button class="full">Quiz beitreten &nbsp; →</button>`}</form>`
 }
@@ -124,8 +127,8 @@ function invitation() {
   return `<section class="panel center"><h2>Mitspielen</h2><img class="qr" src="/qr" alt="QR-Code zum Beitreten">
     <p class="joinlink">${esc(document.body.dataset.join)}</p></section>`
 }
-function standings() {
-  const ordered = Object.entries(state.teams).sort((a,b)=>b[1].total-a[1].total)
+function standings(teams=state.teams) {
+  const ordered = Object.entries(teams).sort((a,b)=>b[1].total-a[1].total)
   let rank = 0
   return `<section class="panel"><h2>Spielstand</h2>${ordered.map(([,info],i)=>{
     if (!i || ordered[i-1][1].total !== info.total) rank++
@@ -331,11 +334,11 @@ function pastPanel() {
     ${gradeForms(state.rounds[past-1],past)}`
 }
 function hostView() {
-  return `<nav>${[['live','Spiel'],['teams','Teams'],['past','Wertungen']].map(([key,title])=>
+  return `<nav>${[['live','Spiel'],['teams','Teams'],['past','Wertungen'],['archive','Archiv']].map(([key,title])=>
     button('tab',title,key===tab?'selected':'',key)).join('')}</nav>
-    <div class="split"><div>${tab==='live'?live():tab==='teams'?teamsPanel():pastPanel()}</div>
+    ${tab==='archive'?archivePanel():`<div class="split"><div>${tab==='live'?live():tab==='teams'?teamsPanel():pastPanel()}</div>
     <aside>${standings()}${!state.locked && (!state.current || tab==='teams')?invitation():''}
-    <a class="button full" href="/screen" target="_blank">Leinwand öffnen ↗</a></aside></div>`
+    <a class="button full" href="/screen" target="_blank">Leinwand öffnen ↗</a></aside></div>`}`
 }
 function render(preserve=false) {
   const unsaved = preserve && role==='host' ? [...app.querySelectorAll('form[data-dirty]')] : []
@@ -391,7 +394,17 @@ app.addEventListener('click', event=>{
   if (!el) return
   const {action,value,x,y}=el.dataset
   const i=Number(value)
-  if (action==='tab') { tab=value; render(); return }
+  if (action==='tab') {
+    tab=value
+    if (tab==='archive') loadArchive()
+    render()
+    return
+  }
+  if (action==='inspect') { loadArchive(i); return }
+  if (action==='resume') {
+    if (confirm('Aktuelles Spiel archivieren und eine Kopie dieser Sitzung fortsetzen?')) sync({action,archive:i})
+    return
+  }
   if (action==='pixel') {
     draft[y][x]=1-draft[y][x]
     el.classList.toggle('black')
@@ -463,3 +476,6 @@ decorate()
 sync()
 setInterval(()=>sync(),1500)
 setInterval(tick,250)
+window.addEventListener('online',()=>sync())
+window.addEventListener('pageshow',()=>sync())
+document.addEventListener('visibilitychange',()=>{ if (!document.hidden) sync() })
