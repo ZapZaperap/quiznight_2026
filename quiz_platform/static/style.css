@@ -98,8 +98,17 @@ body[data-role=screen] .estimateIntro h1 {font-size:1.55em}
 .column {position:relative;width:45%;background:var(--berry);border-radius:5px 5px 0 0}
 .errorPlot:last-child .column {background:var(--fir)}
 .column strong {position:absolute;bottom:100%;left:50%;transform:translateX(-50%)}
+.final {max-width:1100px;margin:auto}
+.final h1,.final .kicker {text-align:center}
+.final .item {padding:.6em;border:0;border-bottom:1px solid var(--line);gap:.8em}
+.final .item small {text-align:center;width:2em;font-size:1em;font-weight:700}
+.final [data-rank="1"] {background:var(--fir);font-size:1.25em;border-radius:12px;margin-bottom:.3em;color:white}
+.final [data-rank="1"] small,.final [data-rank="1"] .points {color:#ffe0a2}
+.final [data-rank="2"],.final [data-rank="3"] {background:#f4efe4}
 @media (max-width:560px) {
   .keynes {float:none;display:block;width:60%;margin:0 auto 1em}
+  .final .item {gap:.4em;padding:.6em .2em}
+  .final [data-rank="1"] {font-size:1.08em}
 }
 .questions {font-size:clamp(1rem,2.4vh,1.45rem)}
 .questions li {margin:.3em 0}

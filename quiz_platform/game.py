@@ -40,12 +40,14 @@ def new_game():
 
 def start(game, data, now):
     roster = [t for t, info in game["teams"].items() if info["active"]]
-    require(roster, "Zuerst ein Team anmelden.")
     question = QUESTIONS[integer(data.get("index"), 0, len(QUESTIONS)-1)].copy()
+    require(roster or (question["kind"] == "final" and game["teams"]), "Zuerst ein Team anmelden.")
     seconds = integer(data.get("seconds", 0), 0, 3600)
     r = dict(index=data["index"], question=question, roster=roster, answers={}, scores={}, marks={}, ranks={},
              phase="open", deadline=now+seconds if seconds else None)
     kind = question["kind"]
+    if kind == "final":
+        r.update(phase="shown", dense=data.get("dense", True) is True, deadline=None, roster=[])
     if kind in ("keynes", "estimate", "turn", "google"):
         points = data.get("points", [5, 3, 2, 1])
         require(isinstance(points, list) and 1 <= len(points) <= 100, "Punkteliste prüfen.")

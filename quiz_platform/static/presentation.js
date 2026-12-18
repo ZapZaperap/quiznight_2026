@@ -182,5 +182,5 @@ function archivePanel() {
     <h2>Spiel ${archiveId}</h2>${button('resume','Als Kopie fortsetzen','',archiveId)}</div>
     <p>Anmeldung ${preview.locked?'geschlossen':'offen'}</p>
     ${preview.remaining!=null?`<p>Verbleibende Zeit · ${Math.ceil(preview.remaining)} Sekunden</p>`:''}
-    ${rounds.join('')}</section>${standings(preview.teams)}`
+    ${rounds.join('')}</section>${standings(preview.teams,preview.current?.question.kind==='final'?preview.current:null)}`
 }

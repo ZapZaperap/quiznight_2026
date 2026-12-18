@@ -119,6 +119,7 @@ def questions():
                    solution=[field for song in songs for field in song])
     yield dict(kind="manual", title="Freie Punkte", prompt="Sonderwertung")
     yield dict(kind="turn", title="Round it goes · Deutsche Meeresinseln", prompt="Deutsche Meeresinseln")
+    yield dict(kind="final", title="Endstand", prompt="Endstand")
 
 
 QUESTIONS = list(questions())

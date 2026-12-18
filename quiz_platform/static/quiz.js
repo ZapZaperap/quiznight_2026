@@ -128,12 +128,13 @@ function invitation() {
   return `<section class="panel center"><h2>Mitspielen</h2><img class="qr" src="/qr" alt="QR-Code zum Beitreten">
     <p class="joinlink">${esc(document.body.dataset.join)}</p></section>`
 }
-function standings(teams=state.teams) {
+function standings(teams=state.teams, final=null) {
   const ordered = Object.entries(teams).sort((a,b)=>b[1].total-a[1].total)
   let rank = 0
-  return `<section class="panel"><h2>Spielstand</h2>${ordered.map(([,info],i)=>{
-    if (!i || ordered[i-1][1].total !== info.total) rank++
-    return `<div class="item"><small>${rank}.</small> <strong class="grow">${esc(info.name)}</strong><span class="points">${info.total} P.</span></div>`
+  const title = final ? '<p class="kicker">Weihnachtsquiz 2026</p><h1>Endstand</h1>' : '<h2>Spielstand</h2>'
+  return `<section class="panel ${final?'final':''}">${title}${ordered.map(([,info],i)=>{
+    if (!i || ordered[i-1][1].total !== info.total) rank=final?.dense===false ? i+1 : rank+1
+    return `<div class="item" data-rank="${rank}"><small>${rank}.</small> <strong class="grow">${esc(info.name)}</strong><span class="points">${info.total} P.</span></div>`
   }).join('') || '<p class="muted">Noch keine Teams angemeldet.</p>'}</section>`
 }
 function registration() {
@@ -233,6 +234,7 @@ function publicView() {
   if (!screen && !state.team) return join()
   if (!r) return `<div class="${screen?'split':''}">${screen?invitation():
     '<section class="panel center wait"><p class="kicker">Angemeldet</p><h1>Ihr seid dabei!</h1><p>Die erste Runde startet gleich.</p></section>'}${registration()}</div>`
+  if (r.question.kind==='final') return standings(state.teams,r)
   if (r.phase==='intro') return intro(r.question)
   if (r.phase==='shown') return results(r)+standings()
   const turn = r.question.kind==='turn'
@@ -257,6 +259,7 @@ function secondsField() {
 function setup() {
   const q = state.questions[selected]
   const ranked = ['estimate','keynes','turn','google'].includes(q.kind)
+  const final = q.kind==='final'
   return `<form class="panel" data-form="start">
     <h2>Runde starten</h2>
     <label>Aufgabe<select name="index">${state.questions.map((question,i)=>
@@ -267,10 +270,10 @@ function setup() {
       <label class="row"><input type="checkbox" name="strict">Bei Vorschlägen alle bekannten Mitwirkenden verlangen</label>`:''}
     ${q.kind==='google'?`<label>Wertung<select name="direction"><option value="asc">Weniger Treffer gewinnen</option>
       <option value="desc">Mehr Treffer gewinnen</option></select></label>`:''}
-    ${ranked?`<label>Punkte ab Platz 1 · weitere Plätze 0<input name="points" required value="${esc(localStorage.getItem('points')||'5, 3, 2, 1')}"></label>
-    ${q.kind!=='turn'?`<label class="row"><input type="checkbox" name="dense" ${localStorage.getItem('denseRanking')!=='no'?'checked':''}>Nach Gleichstand direkt weiterzählen (1, 1, 2)</label>`:''}`:''}
-    ${q.kind==='turn'?'<p>60 Sekunden pro Team · Reihenfolge nach Anmeldung.</p>':q.kind==='manual'?'':secondsField()}
-    <button class="full">${q.kind==='manual'?'Punkte vergeben':'Runde starten'}</button>
+    ${ranked?`<label>Punkte ab Platz 1 · weitere Plätze 0<input name="points" required value="${esc(localStorage.getItem('points')||'5, 3, 2, 1')}"></label>`:''}
+    ${final || (ranked && q.kind!=='turn')?`<label class="row"><input type="checkbox" name="dense" ${localStorage.getItem('denseRanking')!=='no'?'checked':''}>Nach Gleichstand direkt weiterzählen (1, 1, 2)</label>`:''}
+    ${q.kind==='turn'?'<p>60 Sekunden pro Team · Reihenfolge nach Anmeldung.</p>':q.kind==='manual'||final?'':secondsField()}
+    <button class="full">${final?'Endstand anzeigen':q.kind==='manual'?'Punkte vergeben':'Runde starten'}</button>
     </form>`
 }
 function gradeForms(r, round) {
@@ -334,7 +337,7 @@ function teamsPanel() {
       ${button('new','Neue Sitzung beginnen','outline')}</section>`
 }
 function pastPanel() {
-  const played = state.rounds.map((r,i)=>({r,i})).filter(({r})=>['review','shown'].includes(r.phase))
+  const played = state.rounds.map((r,i)=>({r,i})).filter(({r})=>r.question.kind!=='final' && ['review','shown'].includes(r.phase))
   if (!played.length) return '<div class="panel">Noch keine Wertungen vorhanden.</div>'
   if (!played.some(({i})=>i+1===past)) past = played.at(-1).i+1
   return `<label>Runde korrigieren<select id="past">${played.map(({r,i})=>
@@ -345,7 +348,7 @@ function hostView() {
   return `<nav>${[['live','Spiel'],['teams','Teams'],['past','Wertungen'],['archive','Archiv']].map(([key,title])=>
     button('tab',title,key===tab?'selected':'',key)).join('')}</nav>
     ${tab==='archive'?archivePanel():`<div class="split"><div>${tab==='live'?live():tab==='teams'?teamsPanel():pastPanel()}</div>
-    <aside>${standings()}${!state.locked && (!state.current || tab==='teams')?invitation():''}
+    <aside>${standings(state.teams,state.current?.question.kind==='final'?state.current:null)}${!state.locked && (!state.current || tab==='teams')?invitation():''}
     <a class="button full" href="/screen" target="_blank">Leinwand öffnen ↗</a></aside></div>`}`
 }
 function render(preserve=false) {
@@ -456,9 +459,11 @@ app.addEventListener('submit',event=>{
     command.strict=values.has('strict')
     if (values.has('points')) {
       command.points=command.points.split(',').map(p=>p.trim()===''?null:Number(p))
-      command.dense=values.has('dense')
       localStorage.setItem('points',values.get('points'))
-      if (state.questions[selected].kind!=='turn') localStorage.setItem('denseRanking',command.dense?'yes':'no')
+    }
+    if (form.elements.dense) {
+      command.dense=values.has('dense')
+      localStorage.setItem('denseRanking',command.dense?'yes':'no')
     }
   }
   if (action==='team') Object.assign(command,{team:form.dataset.team,active:values.has('active')})

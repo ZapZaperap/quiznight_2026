@@ -200,6 +200,14 @@ class GameTests(unittest.TestCase):
         wrong[2], wrong[3], wrong[9] = "517.1", "Rot Rot Blau Grün Gelb", "Maus Maus Tastatur"
         self.assertEqual(clip_marks(r["question"], wrong), [i not in (2,3,9) for i in range(10)])
 
+    def test_final_has_no_points(self):
+        r = self.begin("final", dense=False)
+        self.assertEqual(r["phase"], "shown")
+        self.assertFalse(r["dense"])
+        self.assertFalse(r["scores"])
+        with self.assertRaises(RuleError):
+            grade(r, dict(team="a", score=3))
+
     def test_paused_archive_clock(self):
         with tempfile.TemporaryDirectory() as folder, patch("app.time.time") as clock:
             clock.return_value = 100
