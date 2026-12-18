@@ -221,7 +221,7 @@ function answerText(r,id) {
 }
 function results(r) {
   if (['order','clip','shot','music'].includes(r.question.kind)) return comparison(r)
-  return `<section class="panel">${heading(r)}${sharedResult(r)}${solution(r.question)}
+  return `<section class="panel"><div class="result-heading">${heading(r)}${sharedResult(r)}${solution(r.question)}</div>
     ${rankedTeams(r).map(id=>
       `<div class="item"><div class="grow"><strong>${r.ranks[id]?r.ranks[id]+'. ':''}${nameOf(id)}</strong>
       <div>${answerText(r,id)}</div></div><b class="points">${r.scores[id]||0} P.</b></div>`).join('')}
