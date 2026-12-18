@@ -91,6 +91,7 @@ async function sync(command) {
       const sameRound = !changedGame && state.number === result.number &&
         state.current?.phase === result.current?.phase && state.current?.turn === result.current?.turn
       const keepDraft = !command && sameRound && role === 'team' &&
+        (!state.team || (state.current && state.current.phase!=='shown')) &&
         state.team === result.team && (state.team || state.locked === result.locked) &&
         JSON.stringify(state.current) === JSON.stringify(result.current)
       state = result
@@ -134,6 +135,12 @@ function standings(teams=state.teams) {
     if (!i || ordered[i-1][1].total !== info.total) rank++
     return `<div class="item"><small>${rank}.</small> <strong class="grow">${esc(info.name)}</strong><span class="points">${info.total} P.</span></div>`
   }).join('') || '<p class="muted">Noch keine Teams angemeldet.</p>'}</section>`
+}
+function registration() {
+  const teams=Object.values(state.teams)
+  return `<section class="panel"><div class="bar"><h2>${teams.length} ${teams.length===1?'Team':'Teams'}</h2>
+    <span class="${state.locked?'muted':'success'}">Anmeldung ${state.locked?'geschlossen':'offen'}</span></div>
+    ${teams.map(t=>`<div class="item">${esc(t.name)}</div>`).join('')}</section>`
 }
 function grid(rows, editable=false, solution=null) {
   const tag = editable ? 'button' : 'span'
@@ -225,7 +232,7 @@ function publicView() {
   const screen = role==='screen'
   if (!screen && !state.team) return join()
   if (!r) return `<div class="${screen?'split':''}">${screen?invitation():
-    '<section class="panel center wait"><p class="kicker">Angemeldet</p><h1>Ihr seid dabei!</h1><p>Die erste Runde startet gleich.</p></section>'}${standings()}</div>`
+    '<section class="panel center wait"><p class="kicker">Angemeldet</p><h1>Ihr seid dabei!</h1><p>Die erste Runde startet gleich.</p></section>'}${registration()}</div>`
   if (r.phase==='intro') return intro(r.question)
   if (r.phase==='shown') return results(r)+standings()
   const turn = r.question.kind==='turn'
@@ -421,12 +428,10 @@ app.addEventListener('click', event=>{
   }
   if (action==='up' || action==='down') { move(i,action==='up'?i-1:i+1); return }
   if (action==='new' && !confirm('Sitzung archivieren und mit leeren Punkteständen beginnen?')) return
-  if (action==='close' && !confirm('Abgabe jetzt schließen?')) return
   if (action==='reveal' && app.querySelector('.grade[data-dirty], [data-form=counts][data-dirty]')) {
     message('Bitte zuerst die geänderten Wertungen speichern.')
     return
   }
-  if (action==='reveal' && !confirm(`${i?i+' offene Wertungen zählen als 0. ':''}Ergebnisse für alle veröffentlichen?`)) return
   sync({action,locked:!state.locked})
 })
 
@@ -455,7 +460,6 @@ app.addEventListener('submit',event=>{
   }
   if (action==='decide') {
     command.accept=event.submitter?.name==='accept'
-    if (!command.accept && !confirm('Dieses Team ausscheiden lassen?')) return
   }
   if (action==='grade') {
     command.score=Number(command.score)
