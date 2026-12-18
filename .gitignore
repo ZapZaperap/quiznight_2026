@@ -1,4 +1,5 @@
 beamer/build
+prompts/
 
 *.zip
 *.snm
