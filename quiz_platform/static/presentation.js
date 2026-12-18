@@ -14,14 +14,26 @@ function quantity(q, value, reference=false) {
   return `${esc(ordinary)}<small class="scientific">${esc(mantissa)} × 10<sup>${whole.length-first-1}</sup> ${esc(unit)}</small>`
 }
 
+function errorPlot(title, formula, errors, max) {
+  const bars = ['10','100','1.000'].map((guess,i)=>`
+    <div class="sample"><div class="column" style="height:${errors[i]*100/max}%">
+      <strong>${errors[i]}</strong></div><span>${guess}</span></div>`)
+  return `<section class="errorPlot"><h2>${title}</h2><p>${formula}</p>
+    <div class="axisY">Fehler ↑</div>
+    <div class="bars">${bars.join('')}</div>
+    <div class="axisX">Schätzung x →</div></section>`
+}
+
 function intro(q) {
   if (q.kind==='clip') return `<section class="panel center wait"><p class="kicker">Video</p>
     <h1>Clip Quiz</h1><p>Schaut euch zuerst den Clip an.</p></section>`
-  return `<section class="panel center wait"><p class="kicker">Schätzen · Runde 2</p>
-    <h1>Logarithmischer Abstand</h1>
-    <p>Fehler = |log<sub>10</sub>(Schätzung) − log<sub>10</sub>(Lösung)|</p>
-    <div class="logscale"><span>10</span><strong>100</strong><span>1.000</span></div>
-    <p>Die Lösung ist 100. Zehnmal kleiner oder zehnmal größer ergibt denselben Fehler von 1.</p>
+  return `<section class="panel center estimateIntro"><p class="kicker">Schätzen · Runde 2</p>
+    <h1>Beispiel mit der Lösung x<sub>wahr</sub> = 100</h1>
+    <div class="logscale">
+      ${errorPlot('Linear','|x − x<sub>wahr</sub>|',[90,0,900],900)}
+      ${errorPlot('Logarithmisch','|log₁₀(x) − log₁₀(x<sub>wahr</sub>)|',[1,0,1],1)}
+    </div>
+    <p>10 und 1.000 liegen beide um Faktor 10 daneben · logarithmischer Fehler 1.</p>
     <p>Je kleiner der Fehler, desto besser der Platz. Nur positive Zahlen zählen.</p></section>`
 }
 
