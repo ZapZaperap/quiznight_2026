@@ -1,0 +1,248 @@
+"""Game rules. All changes happen inside the server's SQLite transaction."""
+
+import re
+import secrets
+from fractions import Fraction
+
+from rounds import QUESTIONS
+
+
+class RuleError(ValueError):
+    pass
+
+
+def require(condition, message="Diese Aktion ist gerade nicht möglich."):
+    if not condition:
+        raise RuleError(message)
+
+
+def text(value, limit=200):
+    require(isinstance(value, str) and len(value) <= limit, "Text zu lang oder ungültig.")
+    return value.strip()
+
+
+def number(value):
+    value = text(value, 40).replace(",", ".").replace(" ", "")
+    require(re.fullmatch(r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)", value),
+            "Bitte eine Zahl ohne Tausenderpunkte eingeben.")
+    return Fraction(value)
+
+
+def integer(value, low=0, high=9999):
+    require(type(value) is int and low <= value <= high, f"Bitte eine ganze Zahl von {low} bis {high} eingeben.")
+    return value
+
+
+def new_game():
+    return dict(id=secrets.token_hex(8), teams={}, rounds=[], locked=False)
+
+
+def start(game, data, now):
+    roster = [t for t, info in game["teams"].items() if info["active"]]
+    require(roster, "Zuerst ein Team anmelden.")
+    question = QUESTIONS[integer(data.get("index"), 0, len(QUESTIONS)-1)].copy()
+    seconds = integer(data.get("seconds", 0), 0, 3600)
+    r = dict(index=data["index"], question=question, roster=roster, answers={}, scores={}, marks={}, ranks={},
+             phase="open", deadline=now+seconds if seconds else None)
+    kind = question["kind"]
+    if kind in ("keynes", "estimate", "turn"):
+        points = data.get("points", [5, 3, 2, 1])
+        require(isinstance(points, list) and 1 <= len(points) <= 100, "Punkteliste prüfen.")
+        r["points"] = [integer(p) for p in points]
+        r["dense"] = data.get("dense") is True
+    if kind == "turn":
+        require(len(roster) >= 2, "Mindestens zwei aktive Teams nötig.")
+        r.update(queue=roster.copy(), history=[], pending="", deadline=now+60, turn=1)
+    if kind == "manual":
+        r.update(phase="review", deadline=None)
+    if kind == "shot":
+        ingredients = text(data.get("ingredients", ""), 500).splitlines()
+        labels = [i.strip() for i in ingredients if i.strip()]
+        require(1 <= len(labels) <= 12 and len(set(i.casefold() for i in labels)) == len(labels),
+                "Jede Zutat einmal eintragen, eine pro Zeile.")
+        question.update(solution=labels, fields=[f"Zutat {i+1}" for i in range(len(labels))])
+    if kind == "music":
+        question["policy"] = text(data.get("policy", "Hauptinterpret genügt"))
+    game["rounds"].append(r)
+
+
+def validate_answer(r, team, value):
+    q = r["question"]
+    kind = q["kind"]
+    if kind in ("estimate", "keynes"):
+        numeric = number(value)
+        require(not q.get("log") or numeric > 0, "Für Log bitte eine positive Zahl eingeben.")
+        return value.strip()
+    if kind == "turn":
+        value = text(value)
+        require(value, "Bitte eine Antwort eingeben.")
+        return value
+    require(isinstance(value, list), "Antwortformat prüfen.")
+    if kind == "grid":
+        require(len(value) == q["height"] and all(
+            isinstance(row, list) and len(row) == q["width"]
+            and all(type(pixel) is int and pixel in (0, 1) for pixel in row)
+            for row in value), "Ungültiges Raster.")
+    elif kind == "order":
+        require(all(type(i) is int for i in value))
+        if r["phase"] == "correct":
+            require(team in r["originals"])
+            for sequence in [r["originals"][team], q["solution"]]:
+                require(value == [i for i in sequence if i in value],
+                        "Streicht weitere Elemente, bis die Reihenfolge stimmt.")
+        else:
+            require(sorted(value) == list(range(len(q["items"]))))
+    else:
+        require(len(value) == len(q["fields"]))
+        value = [text(v) for v in value]
+        require(any(value), "Mindestens eine Antwort eingeben.")
+    return value
+
+
+def submit(r, team, data):
+    require(team in r["roster"], "Ihr seid ab der nächsten Runde dabei.")
+    phase = r["phase"]
+    require(phase in ("open", "correct") and phase == data.get("phase"), "Abgabe geschlossen.")
+    if r["question"]["kind"] == "turn":
+        require(team == r["queue"][0] and data.get("turn") == r["turn"] and not r["pending"])
+        r["pending"] = validate_answer(r, team, data.get("value"))
+        r["deadline"] = None
+    else:
+        require(team not in r["answers"], "Bereits abgegeben.")
+        r["answers"][team] = validate_answer(r, team, data.get("value"))
+
+
+def award(r, team, rank):
+    r["ranks"][team] = rank
+    r["scores"][team] = r["points"][rank-1] if rank <= len(r["points"]) else 0
+
+
+def score_numbers(r):
+    values = {t: number(v) for t, v in r["answers"].items()}
+    if not values:
+        return
+    q = r["question"]
+    if q["kind"] == "keynes":
+        mean = sum(values.values()) / len(values)
+        target = mean * Fraction(2, 3)
+        r.update(mean=format(float(mean), ".10g"), target=format(float(target), ".10g"))
+    else:
+        target = number(q["solution"])
+    # Ranking by max(x/y,y/x) is identical to absolute log distance, with exact ties.
+    if q.get("log"):
+        errors = {t: max(v/target, target/v) for t, v in values.items()}
+    else:
+        errors = {t: abs(v-target) for t, v in values.items()}
+    previous, rank = None, 0
+    for position, team in enumerate(sorted(errors, key=errors.get), 1):
+        if errors[team] != previous:
+            rank = rank+1 if r["dense"] else position
+        award(r, team, rank)
+        previous = errors[team]
+
+
+def close(r):
+    require(r["phase"] in ("open", "correct"))
+    q = r["question"]
+    require(q["kind"] != "turn")
+    r["deadline"] = None
+    if q["kind"] == "order" and r["phase"] == "open":
+        r.update(phase="between", originals=r["answers"], answers={})
+        return
+    r["phase"] = "review"
+    if q["kind"] in ("estimate", "keynes"):
+        score_numbers(r)
+    if q["kind"] == "order":
+        r["scores"] = {team: len(value) for team, value in r["answers"].items()}
+    if q["kind"] == "grid":
+        for team, rows in r["answers"].items():
+            r["scores"][team] = sum(a == b for row, key in zip(rows, q["solution"])
+                                    for a, b in zip(row, key))
+
+
+def expire(r, now):
+    if r and r["deadline"] is not None and now >= r["deadline"]:
+        if r["question"]["kind"] == "turn":
+            r.update(phase="timeout", deadline=None)
+        else:
+            close(r)
+        return True
+    return False
+
+
+def decide_turn(r, data, now):
+    require(r["question"]["kind"] == "turn" and data.get("turn") == r["turn"])
+    require(r["phase"] in ("open", "timeout"))
+    queue = r["queue"]
+    team = queue[0]
+    entry = text(data.get("entry", "")) or r["pending"]
+    accepted = data.get("accept") is True
+    if accepted:
+        require(entry, "Bitte den Begriff eintragen.")
+        previous = {" ".join(h["entry"].casefold().split()) for h in r["history"] if h["accepted"]}
+        require(" ".join(entry.casefold().split()) not in previous, "Bereits genannt.")
+    r["history"].append(dict(team=team, entry=entry, accepted=accepted))
+    if accepted:
+        queue.append(team)
+    else:
+        award(r, team, len(queue))
+    queue.pop(0)
+    r.update(turn=r["turn"]+1, pending="", phase="open", deadline=now+60)
+    if len(queue) == 1:
+        award(r, queue[0], 1)
+        r.update(phase="review", deadline=None)
+
+
+def grade(r, data):
+    require(r["phase"] in ("review", "shown"))
+    team = data.get("team")
+    require(isinstance(team, str) and team in r["roster"])
+    marks = data.get("marks")
+    if marks is not None:
+        require("fields" in r["question"] and isinstance(marks, list))
+        require(len(marks) == len(r["question"]["fields"]) and all(type(m) is bool for m in marks))
+        r["marks"][team] = marks
+    r["scores"][team] = integer(data.get("score"), -9999, 9999)
+
+
+def host_action(game, data, now):
+    action = data.get("action")
+    rounds = game["rounds"]
+    if action == "lock":
+        game["locked"] = data.get("locked") is True
+        return
+    if action == "team":
+        team = data.get("team")
+        require(isinstance(team, str) and team in game["teams"])
+        info = game["teams"][team]
+        name = text(data.get("name"), 36)
+        require(name and all(t == team or x["name"].casefold() != name.casefold()
+                             for t, x in game["teams"].items()), "Teamname fehlt oder ist vergeben.")
+        info.update(name=name, active=data.get("active") is True)
+        return
+    if action == "grade":
+        grade(rounds[integer(data.get("round"), 1, len(rounds))-1], data)
+        return
+    require(data.get("round") == len(rounds), "Runde hat gewechselt.")
+    r = rounds[-1] if rounds else None
+    if action == "start":
+        require(not r or r["phase"] == "shown")
+        start(game, data, now)
+        return
+    require(r and data.get("phase") == r["phase"], "Spielstand geändert.")
+    if action == "close":
+        close(r)
+    elif action == "correct":
+        require(r["phase"] == "between")
+        seconds = integer(data.get("seconds", 0), 0, 3600)
+        r.update(phase="correct", deadline=now+seconds if seconds else None)
+    elif action == "reveal":
+        require(r["phase"] == "review")
+        r["phase"] = "shown"
+    elif action == "decide":
+        decide_turn(r, data, now)
+    elif action == "retry":
+        require(r["phase"] == "timeout" and data.get("turn") == r["turn"])
+        r.update(phase="open", deadline=now+60, turn=r["turn"]+1)
+    else:
+        raise RuleError("Unbekannte Aktion.")
