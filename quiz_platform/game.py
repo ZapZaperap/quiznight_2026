@@ -5,7 +5,7 @@ import secrets
 from fractions import Fraction
 
 from rounds import QUESTIONS
-from matching import accepted_names, choices, music_marks, normalized, suggest
+from matching import accepted_names, choices, clip_marks, music_marks, normalized, suggest
 
 
 class RuleError(ValueError):
@@ -170,9 +170,10 @@ def close(r):
         score_numbers(r)
     if q["kind"] == "order":
         r["scores"] = {team: len(value) for team, value in r["answers"].items()}
-    if q["kind"] == "music":
+    if q["kind"] in ("music", "clip"):
+        assess = music_marks if q["kind"] == "music" else clip_marks
         for team, answers in r["answers"].items():
-            r["marks"][team] = music_marks(q, answers)
+            r["marks"][team] = assess(q, answers)
             r["scores"][team] = sum(r["marks"][team])
     if q["kind"] == "grid":
         for team, rows in r["answers"].items():

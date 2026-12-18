@@ -3,9 +3,12 @@
 import csv
 import re
 import unicodedata
+from decimal import Decimal
 from difflib import SequenceMatcher
 from functools import lru_cache
 from pathlib import Path
+
+from rounds import CLIP_ALIASES, CLIP_LISTS
 
 ASSETS = Path(__file__).resolve().parents[1] / "assets"
 LISTS = {
@@ -98,17 +101,55 @@ FEATURES = {
 SEPARATOR = re.compile(r"(?:\s+|[(\[])(?:feat(?:uring)?\.?|ft\.?|with|und|and|x)\s+|[,&;+]", re.I)
 
 
-def music_match(answer, reference):
+def text_match(answer, variants):
     actual = normalized(answer)
     if not actual:
         return False
-    for variant in [reference, *ALTERNATIVES.get(reference, [])]:
+    for variant in variants:
         expected = normalized(variant)
         if actual == expected:
             return True
         if min(len(actual), len(expected)) >= 5 and similarity(actual, expected) >= 0.8:
             return True
     return False
+
+
+def music_match(answer, reference):
+    return text_match(answer, [reference, *ALTERNATIVES.get(reference, [])])
+
+
+def enumeration_match(answer, items):
+    """Consume each expected item once, including aliases made of several words."""
+    words = re.findall(r"[\w’-]+", answer)
+
+    def consume(offset, remaining):
+        if not remaining:
+            return offset == len(words)
+        if offset and offset < len(words) and words[offset].casefold() in ("und", "and"):
+            offset += 1
+        for i, variants in enumerate(remaining):
+            for size in {len(v.split()) for v in variants}:
+                end = offset + size
+                if end <= len(words) and text_match(" ".join(words[offset:end]), variants):
+                    if consume(end, remaining[:i]+remaining[i+1:]):
+                        return True
+        return False
+
+    return consume(0, items)
+
+
+def clip_marks(question, answers):
+    marks = []
+    for answer, reference in zip(answers, question["solution"]):
+        if reference.isdecimal():
+            value = answer.strip().replace(",", ".")
+            correct = bool(re.fullmatch(r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)", value)) and Decimal(value) == Decimal(reference)
+        elif reference in CLIP_LISTS:
+            correct = enumeration_match(answer, CLIP_LISTS[reference])
+        else:
+            correct = text_match(answer, [reference, *CLIP_ALIASES.get(reference, [])])
+        marks.append(correct)
+    return marks
 
 
 def artist_match(answer, title, reference, strict):

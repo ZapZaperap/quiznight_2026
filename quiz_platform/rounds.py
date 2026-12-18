@@ -53,6 +53,21 @@ CLIP = [
     ("Welches ist das höchste Stockwerk, das im Aufzug angezeigt wird?", "15"),
     ("Welche drei Geräte liegen auf dem Tisch im Konferenzraum?", "Fernbedienung, Tastatur und Maus"),
 ]
+# Numeric clip keys use digit strings. List entries group equivalent names for one item.
+CLIP_ALIASES = {
+    "A-hole": ["asshole"],
+    "Janine": ["Jeanine"],
+    "Eine Wassermelone": ["Wassermelone", "Wasser Melone", "Watermelon"],
+}
+CLIP_LISTS = {
+    "Rot, Blau, Weiß, Grün und Gelb": [
+        ["Rot", "Red"], ["Blau", "Blue"], ["Weiß", "White"], ["Grün", "Green"], ["Gelb", "Yellow"],
+    ],
+    "Fernbedienung, Tastatur und Maus": [
+        ["Fernbedienung", "Remote Control", "Remote"],
+        ["Tastatur", "Keyboard"], ["Maus", "Computermaus", "Computer Mouse", "Mouse"],
+    ],
+}
 MEDLEYS = [
     [
         ("All of Me", "John Legend"), ("Someone Like You", "Adele"),

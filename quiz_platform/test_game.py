@@ -5,7 +5,7 @@ from pathlib import Path
 
 from app import create_app, view
 from game import RuleError, close, decide_turn, expire, grade, host_action, new_game, start, submit
-from matching import LISTS, artist_match, choices, music_match, suggest
+from matching import LISTS, artist_match, choices, clip_marks, music_match, suggest
 from rounds import QUESTIONS
 
 
@@ -184,6 +184,21 @@ class GameTests(unittest.TestCase):
         decide_turn(r, dict(turn=1, accept=True, entry="Nidoran♀"), 102)
         with self.assertRaises(RuleError):
             decide_turn(r, dict(turn=2, accept=True, entry="Nidoran♂"), 103)
+
+    def test_clip_marks_and_manual_override(self):
+        r = self.begin("clip")
+        host_action(self.game, dict(action="open", phase="intro", round=1), 100)
+        answers = ["A HOLE", "Jannine", "517,00", "gelb Gruen, weiss blau rot", "43.0",
+                   "Wassermelone", "05", "3", "15", "Computer Mouse, Remote Control Tastatur"]
+        submit(r, "a", dict(phase="open", value=answers))
+        close(r)
+        self.assertEqual(r["marks"]["a"], [True]*10)
+        self.assertEqual(r["scores"]["a"], 10)
+        grade(r, dict(team="a", marks=[False]+[True]*9, score=9))
+        self.assertEqual(r["scores"]["a"], 9)
+        wrong = answers.copy()
+        wrong[2], wrong[3], wrong[9] = "517.1", "Rot Rot Blau Grün Gelb", "Maus Maus Tastatur"
+        self.assertEqual(clip_marks(r["question"], wrong), [i not in (2,3,9) for i in range(10)])
 
     def test_paused_archive_clock(self):
         with tempfile.TemporaryDirectory() as folder, patch("app.time.time") as clock:
