@@ -379,3 +379,4 @@ class GameTests(unittest.TestCase):
             self.assertEqual(screen["teams"][team]["total"], 14)
             self.assertEqual(screen["current"]["correct_pixels"][team], 24)
             self.assertEqual(screen["current"]["scores"][team], 14)
+            self.assertIn(f'data-revision="{screen["revision"]}"', client.get("/screen").get_data(as_text=True))

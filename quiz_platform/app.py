@@ -97,6 +97,12 @@ def read_archive(db, archive_id):
 
 def create_app(database, join_url):
     app = Flask(__name__)
+    screen_files = [Path(app.static_folder) / name for name in ("quiz.js", "presentation.js", "style.css")]
+
+    def screen_revision():
+        # A projector can stay open across deployments while still polling fresh game data.
+        return "-".join(str(path.stat().st_mtime_ns) for path in screen_files)
+
     app.config["MAX_CONTENT_LENGTH"] = 64 * 1024
     with closing(sqlite3.connect(database)) as db:
         db.execute("CREATE TABLE IF NOT EXISTS games (id INTEGER PRIMARY KEY, state TEXT NOT NULL)")
@@ -136,7 +142,7 @@ def create_app(database, join_url):
 
     @app.get("/screen")
     def screen():
-        return render_template("index.html", role="screen", join_url=join_url)
+        return render_template("index.html", role="screen", join_url=join_url, revision=screen_revision())
 
     @app.get("/keynes.png")
     def keynes():
@@ -231,7 +237,10 @@ def create_app(database, join_url):
                 changed = True
             if changed:
                 db.execute("UPDATE games SET state=? WHERE id=?", (json.dumps(game), row_id))
-        response = jsonify(**view(game, role, team), now=now)
+        state = view(game, role, team)
+        if role == "screen":
+            state["revision"] = screen_revision()
+        response = jsonify(**state, now=now)
         if issued:
             response.set_cookie("quizteam", issued, httponly=True, samesite="Lax", max_age=31536000)
         return response

@@ -64,6 +64,10 @@ async function sync(command) {
       message(result.error || 'Eingabe prüfen.')
       return
     }
+    if (role==='screen' && result.revision && result.revision!==document.body.dataset.revision) {
+      location.reload()
+      return
+    }
     if (offline || command) message('')
     offline = false
     timerOffset = result.now - Date.now()/1000
@@ -97,8 +101,8 @@ async function sync(command) {
         state.team === result.team && (state.team || state.locked === result.locked) &&
         JSON.stringify(state.current) === JSON.stringify(result.current)
       state = result
-      signature = next
       if (!keepDraft) render(sameRound)
+      signature = next
       if (!sameRound || command?.action === 'join') window.scrollTo(0,0)
     }
   } catch (error) {
@@ -550,8 +554,12 @@ app.addEventListener('submit',event=>{
 })
 
 decorate()
-sync()
-setInterval(()=>sync(),1500)
+async function poll() {
+  await sync()
+  const liveTurn = role==='screen' && state?.current?.question.kind==='turn' && state.current.phase==='open'
+  setTimeout(poll,liveTurn?250:role==='screen'?600:1500)
+}
+poll()
 setInterval(tick,250)
 window.addEventListener('online',()=>sync())
 window.addEventListener('pageshow',()=>sync())
