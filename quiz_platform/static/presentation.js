@@ -85,6 +85,16 @@ function musicReview(q, answers, marks) {
     <tbody>${rows.join('')}</tbody></table></div>`
 }
 
+function validateNumber(input,q) {
+  const value = input.value.trim().replaceAll(' ','').replace(',','.')
+  let error = ''
+  if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(value)) error='Bitte eine Zahl eingeben.'
+  else if (q.kind==='keynes' && (Number(value)<0 || Number(value)>100))
+    error='Bitte eine Zahl von 0 bis 100 eingeben.'
+  else if (q.log && Number(value)<=0) error='Bitte eine positive Zahl eingeben.'
+  input.setCustomValidity(error)
+}
+
 function validateWord(input) {
   const word = state.current.question.prompt
   let error = ''

@@ -256,9 +256,21 @@ function publicView() {
 function secondsField() {
   return '<label>Zeit in Sekunden · 0 ohne Limit<input type="number" min="0" max="3600" name="seconds" value="0" required></label>'
 }
+function pointsKey(kind) {
+  return kind==='keynes' ? 'points.keynes.v2' : 'points.'+kind
+}
+function savedPoints(kind) {
+  const saved = localStorage.getItem(pointsKey(kind))
+  // Earlier versions stored the old default even when the host never edited it.
+  if (kind==='keynes' && !saved) {
+    const previous = localStorage.getItem('points.keynes')
+    return previous==='5, 3, 2, 1' ? null : previous
+  }
+  return saved
+}
 function setup() {
   const q = state.questions[selected]
-  const ranked = ['estimate','keynes','turn','google'].includes(q.kind)
+  const ranked = state.points[q.kind]
   const final = q.kind==='final'
   return `<form class="panel" data-form="start">
     <h2>Runde starten</h2>
@@ -270,7 +282,7 @@ function setup() {
       <label class="row"><input type="checkbox" name="strict">Bei Vorschlägen alle bekannten Mitwirkenden verlangen</label>`:''}
     ${q.kind==='google'?`<label>Wertung<select name="direction"><option value="asc">Weniger Treffer gewinnen</option>
       <option value="desc">Mehr Treffer gewinnen</option></select></label>`:''}
-    ${ranked?`<label>Punkte ab Platz 1 · weitere Plätze 0<input name="points" required value="${esc(localStorage.getItem('points')||'5, 3, 2, 1')}"></label>`:''}
+    ${ranked?`<label>Punkte ab Platz 1 · weitere Plätze 0<input name="points" required value="${esc(savedPoints(q.kind)||ranked.join(', '))}"></label>`:''}
     ${final || (ranked && q.kind!=='turn')?`<label class="row"><input type="checkbox" name="dense" ${localStorage.getItem('denseRanking')!=='no'?'checked':''}>Nach Gleichstand direkt weiterzählen (1, 1, 2)</label>`:''}
     ${q.kind==='turn'?'<p>60 Sekunden pro Team · Reihenfolge nach Anmeldung.</p>':q.kind==='manual'||final?'':secondsField()}
     <button class="full">${final?'Endstand anzeigen':q.kind==='manual'?'Punkte vergeben':'Runde starten'}</button>
@@ -379,6 +391,8 @@ app.addEventListener('input',event=>{
     updateMatch(select)
   }
   if (event.target.name==='value' && state.current?.question.kind==='google') validateWord(event.target)
+  if (form?.dataset.form==='answer' && (state.current.question.parts || state.current.question.kind==='keynes'))
+    validateNumber(event.target,state.current.question)
   if (form && role==='host') form.dataset.dirty='yes'
 })
 app.addEventListener('change', event=>{
@@ -459,7 +473,7 @@ app.addEventListener('submit',event=>{
     command.strict=values.has('strict')
     if (values.has('points')) {
       command.points=command.points.split(',').map(p=>p.trim()===''?null:Number(p))
-      localStorage.setItem('points',values.get('points'))
+      localStorage.setItem(pointsKey(state.questions[selected].kind),values.get('points'))
     }
     if (form.elements.dense) {
       command.dense=values.has('dense')

@@ -26,7 +26,7 @@ class GameTests(unittest.TestCase):
         self.assertFalse(r["scores"])
         close(r)
         self.assertEqual((r["mean"], r["target"]), ("6", "4"))
-        self.assertEqual(r["scores"], {"a": 5, "b": 5, "c": 3})
+        self.assertEqual(r["scores"], {"a": 20, "b": 20, "c": 15})
         grade(r, dict(team="a", score=3))
         self.assertEqual(r["scores"]["a"], 3)
         empty = self.begin("keynes")
@@ -42,6 +42,27 @@ class GameTests(unittest.TestCase):
             submit(r, "d", dict(phase="open", value="0"))
         close(r)
         self.assertEqual(r["ranks"], {"a": 1, "b": 1, "c": 2})
+
+    def test_keynes_range_and_fresh_rounds(self):
+        indices = [i for i,q in enumerate(QUESTIONS) if q["kind"]=="keynes"]
+        self.assertEqual(len(indices),2)
+        for i, index in enumerate(indices):
+            start(self.game,dict(index=index),100)
+            r = self.game["rounds"][-1]
+            for invalid in ["-0,1","100.001","1e2"]:
+                with self.assertRaises(RuleError):
+                    submit(r,"a",dict(phase="open",value=invalid))
+            submit(r,"a",dict(phase="open",value=["0","100"][i]))
+            close(r)
+            self.assertEqual(r["mean"],["0","100"][i])
+            self.assertAlmostEqual(float(r["target"]), i*200/3)
+            self.assertEqual(r["points"], [20, 15, 10, 5])
+            self.assertEqual(r["scores"], {"a": 20})
+        custom = self.begin("keynes", points=[13, 9, 6], dense=False)
+        for team, answer in zip("abc", ["3", "5", "10"]):
+            submit(custom, team, dict(phase="open", value=answer))
+        close(custom)
+        self.assertEqual(custom["scores"], {"a": 13, "b": 13, "c": 6})
 
     def test_google_words_and_ranking(self):
         for ascending, dense, ranks in [(True, True, [1, 1, 2]), (True, False, [1, 1, 3]),
@@ -157,6 +178,7 @@ class GameTests(unittest.TestCase):
         decide_turn(r, dict(turn=3, accept=False), 307)
         decide_turn(r, dict(turn=4, accept=False), 308)
         self.assertEqual(r["ranks"], {"a": 4, "c": 3, "d": 2, "b": 1})
+        self.assertEqual(r["scores"], {"a":15,"c":20,"d":25,"b":30})
 
     def test_google_zero_results_share_last_rank(self):
         for ascending, expected in [(True, [3, 2, 1, 3]), (False, [3, 1, 2, 3])]:
@@ -168,6 +190,10 @@ class GameTests(unittest.TestCase):
                                         counts={"a": 0, "b": 20, "c": 1, "d": 0}), 120)
             self.assertEqual([r["ranks"][t] for t in "abcd"], expected)
             self.assertEqual(r["scores"]["a"], r["scores"]["d"])
+            self.assertEqual(r["scores"]["a"], 10)
+        self.assertEqual(self.begin("google",points=[8,2])["points"],[8,2])
+        self.assertEqual(self.begin("turn",points=[7,4])["points"],[7,4])
+
 
     def test_csv_variants_and_nidoran(self):
         for topic in LISTS:

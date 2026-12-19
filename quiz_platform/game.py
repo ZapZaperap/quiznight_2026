@@ -4,7 +4,7 @@ import re
 import secrets
 from fractions import Fraction
 
-from rounds import QUESTIONS
+from rounds import POINTS, QUESTIONS
 from matching import accepted_names, choices, clip_marks, music_marks, normalized, suggest
 
 
@@ -48,8 +48,8 @@ def start(game, data, now):
     kind = question["kind"]
     if kind == "final":
         r.update(phase="shown", dense=data.get("dense", True) is True, deadline=None, roster=[])
-    if kind in ("keynes", "estimate", "turn", "google"):
-        points = data.get("points", [5, 3, 2, 1])
+    if kind in POINTS:
+        points = data.get("points", POINTS[kind])
         require(isinstance(points, list) and 1 <= len(points) <= 100, "Punkteliste prüfen.")
         r["points"] = [integer(p) for p in points]
         r["dense"] = data.get("dense", True) is True
@@ -80,6 +80,8 @@ def validate_answer(r, team, value):
     kind = q["kind"]
     if kind in ("estimate", "keynes"):
         numeric = number(value)
+        if kind == "keynes":
+            require(0 <= numeric <= 100, "Bitte eine Zahl von 0 bis 100 eingeben.")
         require(not q.get("log") or numeric > 0, "Für Log bitte eine positive Zahl eingeben.")
         return value.strip()
     if kind == "google":

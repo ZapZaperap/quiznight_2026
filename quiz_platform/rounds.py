@@ -23,6 +23,8 @@ LOG_LABELS = [
     "20 Billiarden", "40.000", "915.103.765", "38 Billionen",
     "402,74 Millionen Terabyte", "3,04 Billionen", "46,86 %", "175 Milliarden",
 ]
+POINTS = {"google": [20, 15, 10, 5], "turn": [30, 25, 20, 15, 10],
+          "estimate": [5, 3, 2, 1], "keynes": [20, 15, 10, 5]}
 
 HISTORY = [
     "Der Eiffelturm wird eröffnet.", "Die Titanic sinkt.",
@@ -105,8 +107,10 @@ def questions():
         yield dict(kind="google", title=f"Google · {topic}", prompt=topic)
     for topic in ["Afrikanische Staaten", "Pokémon der ersten Generation"]:
         yield dict(kind="turn", title=f"Round it goes · {topic}", prompt=topic)
-    yield dict(kind="keynes", title="Keynes’ Beauty Contest",
-               prompt="Welche Zahl liegt am nächsten an zwei Dritteln des Durchschnitts?")
+    for index in (1, 2):
+        yield dict(kind="keynes", title=f"Keynes’ Beauty Contest · {index}/2",
+                   prompt="Welche Zahl liegt am nächsten an zwei Dritteln des Durchschnitts?",
+                   policy="Wählt eine Zahl von 0 bis 100. Beide Grenzen sind erlaubt.")
     for index, rows in enumerate(PATTERNS, 1):
         yield dict(kind="grid", title=f"Compression · {index}/3", prompt="Rekonstruiert das Muster.",
                    width=len(rows[0]), height=len(rows), solution=[list(map(int, row)) for row in rows])
