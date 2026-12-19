@@ -6,7 +6,7 @@ const phases = {intro:'Einführung', open:'Abgabe offen', between:'Abgabe geschl
 let state, signature, timerOffset = 0, sending = false, offline = false
 let activeRequest
 let tab = 'live', selected = 0, past = 0, noticeTimer, dragged
-let draft
+let draft, pastPart = 0
 
 function decorate() {
   const trees = document.querySelector('.trees')
@@ -89,6 +89,8 @@ async function sync(command) {
     if (command || next !== signature) {
       // Preserve unfinished forms when another team joins or submits.
       const sameRound = !changedGame && state.number === result.number &&
+        state.current?.revealed === result.current?.revealed &&
+        state.current?.question.title === result.current?.question.title &&
         state.current?.phase === result.current?.phase && state.current?.turn === result.current?.turn
       const keepDraft = !command && sameRound && role === 'team' &&
         (!state.team || (state.current && state.current.phase!=='shown')) &&
@@ -161,6 +163,10 @@ function orderList(r) {
 }
 function inputArea(r) {
   const q = r.question
+  if (q.parts) return `<p class="muted">${q.log?'Nur positive Zahlen. ':''}Ohne Tausenderpunkte. Alle acht Antworten gemeinsam abgeben.</p>
+    ${q.parts.map((part,i)=>`<label>${i+1}. ${esc(part.prompt)}
+      <span class="unit">${esc(part.unit)}</span>
+      <input name="field" inputmode="decimal" maxlength="40" autocomplete="off" required></label>`).join('')}`
   if (q.kind==='grid') {
     draft = Array.from({length:q.height},()=>Array(q.width).fill(0))
     return grid(draft,true)
@@ -200,7 +206,8 @@ function turnPanel(r) {
 function solution(q) {
   if (!q.solution) return ''
   if (q.kind==='grid') return `<h3>Vorlage</h3>${grid(q.solution)}`
-  if (q.kind==='estimate') return `<div class="big">${quantity(q,q.solution,true)}</div>`
+  if (q.kind==='estimate') return `<div class="big">${quantity(q,q.solution,true)}</div>
+    ${q.explanation?`<p>${esc(q.explanation)}</p>`:''}`
   const answers = q.kind==='order' ? q.solution.map(i=>q.items[i]) : q.solution
   return `<details><summary>Richtige Lösung</summary><ol>${answers.map(a=>`<li>${esc(a)}</li>`).join('')}</ol></details>`
 }
@@ -213,6 +220,7 @@ function answerText(r,id) {
   if (q.kind==='turn') return r.ranks[id]===1 ? 'Gewonnen' : 'Ausgeschieden'
   if (q.kind==='manual') return ''
   if (a===undefined) return 'Keine Abgabe'
+  if (q.parts) return a.map((v,i)=>`<div>${i+1}. ${esc(v)} ${esc(q.parts[i].unit)}</div>`).join('')
   if (q.kind==='estimate') return quantity(q,a)
   if (q.kind==='google' && id in r.counts) return `${esc(a)} · ${r.counts[id].toLocaleString('de-DE')} Treffer`
   if (q.kind==='grid') return grid(a,false,q.solution)
@@ -222,7 +230,7 @@ function answerText(r,id) {
 }
 function results(r) {
   if (['order','clip','shot','music'].includes(r.question.kind)) return comparison(r)
-  return `<section class="panel"><div class="result-heading">${heading(r)}${sharedResult(r)}${solution(r.question)}</div>
+  return `<section class="panel ${r.question.kind==='estimate'?'estimate-result':''}"><div class="result-heading">${heading(r)}${sharedResult(r)}${solution(r.question)}</div>
     ${rankedTeams(r).map(id=>
       `<div class="item"><div class="grow"><strong>${r.ranks[id]?r.ranks[id]+'. ':''}${nameOf(id)}</strong>
       <div>${answerText(r,id)}</div></div><b class="points">${r.scores[id]||0} P.</b></div>`).join('')}
@@ -240,6 +248,7 @@ function publicView() {
   const turn = r.question.kind==='turn'
   let content = ''
   if (turn) content = turnPanel(r)
+  if (screen && r.question.parts && r.phase==='open') return estimateSlide(r)
   if (screen && r.phase==='correct') content = `<ol class="questions">${r.question.solution.map(i=>`<li>${esc(r.question.items[i])}</li>`).join('')}</ol>`
   if (screen && r.question.kind==='clip') content = `<ol class="questions">${r.question.fields.map(q=>`<li>${esc(q)}</li>`).join('')}</ol>`
   if (r.phase==='review' || r.phase==='between') content += '<p>Die Spielleitung bereitet den nächsten Schritt vor.</p>'
@@ -288,9 +297,9 @@ function setup() {
     <button class="full">${final?'Endstand anzeigen':q.kind==='manual'?'Punkte vergeben':'Runde starten'}</button>
     </form>`
 }
-function gradeForms(r, round) {
+function gradeForms(r, round, part='') {
   const q = r.question
-  return `<section class="panel"><h2>${esc(q.title)}</h2>${sharedResult(r)}${solution(q)}
+  return `<section class="panel"><h2>${esc(q.title)}</h2>${q.kind==='estimate'?`<p>${esc(q.prompt)}</p>`:''}${sharedResult(r)}${solution(q)}
     ${q.policy?`<p>${esc(q.policy)}</p>`:''}
     ${q.kind==='google'?countForm(r,round):''}
     ${rankedTeams(r).map(id=>{
@@ -299,7 +308,7 @@ function gradeForms(r, round) {
       const controls = q.kind==='music' && a ? musicReview(q,a,marks) : q.fields && a ? `${q.kind==='shot'?`<p>Genannt · ${a.map(esc).join(' / ')}</p>`:''}
         ${q.fields.map((field,i)=>`<label class="fieldgrade"><input type="checkbox" name="mark" ${marks[i]?'checked':''}>
         <span>${q.kind==='shot'?esc(q.solution[i]):`${esc(a[i])||'–'}<small>${esc(field)} · ${esc(q.solution[i])}</small>`}</span></label>`).join('')}` : answerText(r,id)
-      return `<form class="grade" data-form="grade" data-team="${id}" data-round="${round}">
+      return `<form class="grade" data-form="grade" data-team="${id}" data-round="${round}" data-part="${part}">
         <hr><h3>${r.ranks[id]?r.ranks[id]+'. ':''}${nameOf(id)} ${Object.hasOwn(r.scores,id)?'✓':''}</h3>
         ${controls}
         <div class="row"><input type="number" name="score" aria-label="Punkte" min="-9999" max="9999" required value="${r.scores[id]??0}"> P.
@@ -322,6 +331,12 @@ function live() {
   if (!r || r.phase==='shown') return setup()
   if (r.phase==='intro') return intro(r.question)+button('open',r.question.kind==='turn'?'Ersten Zug starten':'Fragen und Abgabe öffnen','')
   if (r.phase==='review') {
+    if (r.results) {
+      const i = r.revealed
+      return `<section class="panel"><p>${i ? 'Auf der Leinwand · Frage '+i : 'Noch keine Lösung veröffentlicht'}</p>
+        ${button('reveal',`Frage ${i+1} von ${r.results.length} auflösen`,'',i)}</section>
+        ${gradeForms(r.results[i],state.number,i)}`
+    }
     const ungraded = r.roster.filter(id=>!Object.hasOwn(r.scores,id) && (r.answers[id] || r.question.kind==='manual')).length
     return `<section class="panel"><div class="bar"><h2>Wertung prüfen</h2>${button('reveal','Ergebnisse zeigen','',ungraded)}</div>
       ${ungraded?`<p>${ungraded} offene Wertungen · ohne Wertung 0 Punkte</p>`:''}</section>${gradeForms(r,state.number)}`
@@ -351,10 +366,13 @@ function teamsPanel() {
 function pastPanel() {
   const played = state.rounds.map((r,i)=>({r,i})).filter(({r})=>r.question.kind!=='final' && ['review','shown'].includes(r.phase))
   if (!played.length) return '<div class="panel">Noch keine Wertungen vorhanden.</div>'
-  if (!played.some(({i})=>i+1===past)) past = played.at(-1).i+1
+  if (!played.some(({i})=>i+1===past)) { past = played.at(-1).i+1; pastPart = 0 }
+  const r = state.rounds[past-1]
   return `<label>Runde korrigieren<select id="past">${played.map(({r,i})=>
     `<option value="${i+1}" ${past===i+1?'selected':''}>${i+1} · ${esc(r.question.title)}</option>`).join('')}</select></label>
-    ${gradeForms(state.rounds[past-1],past)}`
+    ${r.results?`<label>Schätzfrage<select id="pastPart">${r.results.map((part,i)=>
+      `<option value="${i}" ${pastPart===i?'selected':''}>${esc(part.question.title)} · ${phases[part.phase]}</option>`).join('')}</select></label>
+      ${gradeForms(r.results[pastPart],past,pastPart)}`:gradeForms(r,past)}`
 }
 function hostView() {
   return `<nav>${[['live','Spiel'],['teams','Teams'],['past','Wertungen'],['archive','Archiv']].map(([key,title])=>
@@ -374,7 +392,7 @@ function render(preserve=false) {
     if (form.dataset.form==='decide' && state.current?.pending && !form.elements.entry.readOnly) continue
     const replacement = [...app.querySelectorAll('form')].find(other =>
       other.dataset.form===form.dataset.form && other.dataset.team===form.dataset.team &&
-      other.dataset.round===form.dataset.round)
+      other.dataset.round===form.dataset.round && other.dataset.part===form.dataset.part)
     if (replacement) replacement.replaceWith(form)
   }
   const canonical = app.querySelector('select[name=canonical]')
@@ -400,7 +418,8 @@ app.addEventListener('change', event=>{
   if (field.name==='canonical') updateMatch(field)
   if (field.name==='strict') field.form.elements.policy.value=field.checked?'Alle Mitwirkenden erforderlich':'Hauptinterpret genügt'
   if (field.name==='index') { selected=Number(field.value); render() }
-  if (field.id==='past') { past=Number(field.value); render() }
+  if (field.id==='past') { past=Number(field.value); pastPart=0; render() }
+  if (field.id==='pastPart') { pastPart=Number(field.value); render() }
   if (field.name==='mark') field.form.elements.score.value=field.form.querySelectorAll(':checked').length
 })
 function move(from,to) {
@@ -457,6 +476,7 @@ app.addEventListener('click', event=>{
     message('Bitte zuerst die geänderten Wertungen speichern.')
     return
   }
+  if (action==='reveal' && state.current.results) { sync({action,part:i}); return }
   sync({action,locked:!state.locked})
 })
 
@@ -496,6 +516,7 @@ app.addEventListener('submit',event=>{
     command.score=Number(command.score)
     command.team=form.dataset.team
     command.round=Number(form.dataset.round)
+    if (form.dataset.part) command.part=Number(form.dataset.part)
     const marks=[...form.querySelectorAll('[name=mark]')]
     if (marks.length) command.marks=marks.map(box=>box.checked)
   }

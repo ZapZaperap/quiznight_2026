@@ -78,6 +78,15 @@ def start(game, data, now):
 def validate_answer(r, team, value):
     q = r["question"]
     kind = q["kind"]
+    if kind == "estimate" and "parts" in q:
+        require(isinstance(value, list) and len(value) == len(q["parts"]), "Alle Schätzungen eintragen.")
+        for i, answer in enumerate(value, 1):
+            try:
+                estimate = number(answer)
+                require(not q["log"] or estimate > 0, "Bitte eine positive Zahl eingeben.")
+            except RuleError as error:
+                raise RuleError(f"Frage {i} · {error}") from error
+        return [v.strip() for v in value]
     if kind in ("estimate", "keynes"):
         numeric = number(value)
         if kind == "keynes":
@@ -170,7 +179,16 @@ def close(r):
         r.update(phase="between", originals=r["answers"], answers={})
         return
     r["phase"] = "review"
-    if q["kind"] in ("estimate", "keynes"):
+    if q["kind"] == "estimate" and "parts" in q:
+        # Each result is scored and published like an individual numerical round.
+        r.update(results=[], revealed=0)
+        for i, part in enumerate(q["parts"]):
+            result = dict(question=part, phase="review", deadline=None, roster=r["roster"],
+                          dense=r["dense"], points=r["points"], scores={}, ranks={}, marks={},
+                          answers={team: values[i] for team, values in r["answers"].items()})
+            score_numbers(result)
+            r["results"].append(result)
+    elif q["kind"] in ("estimate", "keynes"):
         score_numbers(r)
     if q["kind"] == "order":
         r["scores"] = {team: len(value) for team, value in r["answers"].items()}
@@ -222,6 +240,8 @@ def decide_turn(r, data, now):
 
 
 def grade(r, data):
+    if "results" in r:
+        r = r["results"][integer(data.get("part"), 0, len(r["results"])-1)]
     require(r["phase"] in ("review", "shown"))
     team = data.get("team")
     require(isinstance(team, str) and team in r["roster"])
@@ -282,6 +302,12 @@ def host_action(game, data, now):
         r.update(phase="correct", deadline=now+seconds if seconds else None)
     elif action == "reveal":
         require(r["phase"] == "review")
+        if "results" in r:
+            require(data.get("part") == r["revealed"], "Diese Frage wurde bereits aufgelöst.")
+            r["results"][r["revealed"]]["phase"] = "shown"
+            r["revealed"] += 1
+            if r["revealed"] < len(r["results"]):
+                return
         if r["question"]["kind"] == "google":
             require(r["counts"].keys() == r["answers"].keys(), "Zuerst Trefferzahlen speichern.")
         r["phase"] = "shown"

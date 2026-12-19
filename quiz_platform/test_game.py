@@ -12,7 +12,7 @@ from rounds import QUESTIONS
 class GameTests(unittest.TestCase):
     def setUp(self):
         self.game = new_game()
-        self.game["teams"] = {team: {"active": True} for team in "abcd"}
+        self.game["teams"] = {team: {"active": True, "name": team} for team in "abcd"}
 
     def begin(self, kind, **settings):
         index = next(i for i, q in enumerate(QUESTIONS) if q["kind"] == kind)
@@ -34,14 +34,61 @@ class GameTests(unittest.TestCase):
         self.assertFalse(empty["scores"])
 
     def test_log_reciprocal_tie(self):
-        r = self.begin("estimate", dense=True)
-        r["question"].update(solution="100", log=True)
-        for team, answer in zip("abc", ["10", "1000", "0,1"]):
-            submit(r, team, dict(phase="open", value=answer))
+        index = next(i for i,q in enumerate(QUESTIONS) if q.get("log"))
+        start(self.game, dict(index=index), 100)
+        r = self.game["rounds"][-1]
+        host_action(self.game, dict(action="open", phase="intro", round=1), 110)
+        for team, answer in zip("abc", ["4000", "400000", "0,1"]):
+            submit(r, team, dict(phase="open", value=["1",answer]+["1"]*6))
         with self.assertRaises(RuleError):
-            submit(r, "d", dict(phase="open", value="0"))
+            submit(r, "d", dict(phase="open", value=["1"]*7+["0"]))
         close(r)
-        self.assertEqual(r["ranks"], {"a": 1, "b": 1, "c": 2})
+        self.assertEqual(r["results"][1]["ranks"], {"a": 1, "b": 1, "c": 2})
+        self.assertEqual(r["results"][6]["question"]["solution"], "362000")
+
+    def test_estimates_publish_one_at_a_time(self):
+        r = self.begin("estimate", seconds=10, points=[9,4])
+        parts = r["question"]["parts"]
+        self.assertEqual(len(parts), 8)
+        self.assertEqual(parts[-1]["solution"], "46.86")
+        for invalid in ("1", ["1"]*7, ["1"]*7+[""], ["1"]*9):
+            with self.assertRaises(RuleError):
+                submit(r, "a", dict(phase="open", value=invalid))
+        answers = [p["solution"] for p in parts]
+        submit(r, "a", dict(phase="open", value=[answers[0]]+["9999998"]*7))
+        submit(r, "b", dict(phase="open", value=["100"]+answers[1:]))
+        for role in ["team","screen"]:
+            public = view(self.game,role,"b")["current"]
+            self.assertNotIn("answers", public)
+            self.assertTrue(all(set(p)=={"prompt","unit"} for p in public["question"]["parts"]))
+        self.assertTrue(expire(r, 110))
+        self.assertFalse(expire(r, 111))
+        self.assertEqual(r["results"][0]["scores"], {"a":9, "b":4})
+        self.assertEqual(r["results"][1]["scores"], {"a":4, "b":9})
+        self.assertEqual(view(self.game,"screen",None)["teams"]["a"]["total"],0)
+        for i in range(8):
+            reveal = dict(action="reveal", round=1, phase="review", part=i)
+            with self.assertRaises(RuleError):
+                host_action(self.game, dict(reveal, part=i+1), 111)
+            host_action(self.game, reveal, 111)
+            with self.assertRaises(RuleError):
+                host_action(self.game, reveal, 111)
+            for role in ["team","screen"]:
+                public = view(self.game, role, "b")
+                current = public["current"]
+                self.assertEqual(current["question"],parts[i])
+                self.assertNotIn("results",current)
+                self.assertEqual(current["answers"]["b"],r["answers"]["b"][i])
+                self.assertEqual(public["teams"]["a"]["total"],9+4*i)
+                self.assertEqual(public["teams"]["b"]["total"],4+9*i)
+            if i<7:
+                with self.assertRaises(RuleError):
+                    host_action(self.game, dict(action="start", round=1, index=0), 112)
+        self.assertEqual(r["phase"], "shown")
+        for _ in range(2):
+            host_action(self.game, dict(action="grade",round=1,part=2,team="a",score=7), 120)
+        self.assertEqual(view(self.game,"screen",None)["teams"]["a"]["total"],40)
+        self.assertEqual(view(self.game,"host",None)["teams"]["a"]["total"],40)
 
     def test_keynes_range_and_fresh_rounds(self):
         indices = [i for i,q in enumerate(QUESTIONS) if q["kind"]=="keynes"]
@@ -123,26 +170,29 @@ class GameTests(unittest.TestCase):
 
             team = post(first, "join", name="One").json["team"]
             post(host, "lock", locked=True)
-            post(host, "start", round=0, index=8, seconds=100)
+            log_index = next(i for i,q in enumerate(QUESTIONS) if q.get("log"))
+            post(host, "start", round=0, index=log_index, seconds=100)
             intro = first.get("/api/team").json["current"]
             self.assertEqual(intro["phase"], "intro")
             self.assertIsNone(intro["deadline"])
             post(host, "open", round=1, phase="intro")
-            post(first, "answer", phase="open", round=1, value="100")
+            post(first, "answer", phase="open", round=1, value=["100"]*8)
             self.assertNotIn("original", host.get("/api/screen").json["current"]["question"])
             recovered = post(second, "rejoin", team=team).json
             self.assertTrue(recovered["current"]["submitted"])
             self.assertEqual(first.get("/api/team").json["team"], team)
-            self.assertEqual(post(second, "answer", phase="open", round=1, value="200").status_code, 409)
+            self.assertEqual(post(second, "answer", phase="open", round=1, value=["200"]*8).status_code, 409)
             post(host, "close", round=1, phase="open")
-            post(host, "reveal", round=1, phase="review")
+            post(host, "reveal", round=1, phase="review", part=0)
             self.assertEqual(second.get("/api/team").json["teams"][team]["total"], 5)
             game = post(host, "new").json["game"]
             post(host, "resume", archive=1)
             game = host.get("/api/host").json["game"]
-            post(host, "grade", round=1, team=team, score=9)
+            post(host, "grade", round=1, part=0, team=team, score=9)
             self.assertEqual(first.get("/api/team").json["teams"][team]["total"], 9)
-            self.assertEqual(host.get("/archives?id=1").json["teams"][team]["total"], 5)
+            self.assertEqual(host.get("/archives?id=1").json["teams"][team]["total"], 40)
+            post(host, "reveal", round=1, phase="review", part=1)
+            self.assertEqual(first.get("/api/team").json["teams"][team]["total"], 14)
             self.assertEqual(len(host.get("/archives").json), 2)
             self.assertEqual(host.get("/archives", environ_base={"REMOTE_ADDR":"192.168.1.5"}).status_code, 403)
 

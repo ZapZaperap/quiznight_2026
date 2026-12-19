@@ -35,9 +35,11 @@ def lan_addresses():
 
 def view(game, role, team):
     rounds = game["rounds"]
+    # A batch has no award of its own. Only published parts contribute to public totals.
+    scored = [part for r in rounds for part in r.get("results", [r])
+              if role == "host" or part["phase"] == "shown"]
     teams = {key: {"name": info["name"], "active": info["active"],
-                   "total": sum(r["scores"].get(key, 0) for r in rounds
-                                if role == "host" or r["phase"] == "shown")}
+                   "total": sum(r["scores"].get(key, 0) for r in scored)}
              for key, info in game["teams"].items()}
     state = dict(game=game["id"], teams=teams, team=team, number=len(rounds),
                  locked=game["locked"], current=None)
@@ -48,6 +50,9 @@ def view(game, role, team):
         return state
     r = rounds[-1]
     q = r["question"]
+    if role != "host" and r.get("revealed"):
+        state["current"] = r["results"][r["revealed"]-1]
+        return state
     if role == "host" or r["phase"] == "shown":
         current = r.copy()
         if q["kind"] == "turn":
@@ -57,7 +62,9 @@ def view(game, role, team):
                 current["variants"] = choices(q["prompt"])
         state["current"] = current
         return state
-    question = {k: v for k, v in q.items() if k not in ("solution", "original")}
+    question = {k: v for k, v in q.items() if k not in ("solution", "original", "parts", "explanation")}
+    if "parts" in q:
+        question["parts"] = [dict(prompt=p["prompt"], unit=p["unit"]) for p in q["parts"]]
     if r["phase"] == "intro":
         question = dict(kind=q["kind"], title=q["title"], log=q.get("log"))
         if q["kind"] == "turn":

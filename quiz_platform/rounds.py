@@ -8,21 +8,25 @@ ESTIMATES = [
     ("Wie viele Beine hatte das bislang beinreichste wissenschaftlich dokumentierte Tier?", "Beine", "1306"),
     ("Wie viel Prozent der weltweiten Säugetierbiomasse entfallen auf wild lebende Säugetiere?", "Prozent", "4"),
     ("Wie viel Prozent der DB-Fernzüge waren 2024 pünktlich (weniger als sechs Minuten Verspätung)?", "Prozent", "62.5"),
-    ("Wie viele Kinder wurden 2023 weltweit durchschnittlich pro Tag geboren?", "Kinder", "362000"),
+    ("Wie viel Prozent der ganzen Zahlen von 1 bis 999.999 enthalten mindestens einmal die Ziffer 7?", "Prozent", "46.86"),
     ("Wie viele Ameisen leben schätzungsweise gleichzeitig auf der Erde?", "Ameisen", "20000000000000000"),
     ("Wie viele ungekochte Reiskörner enthält ein Kilogramm Reis ungefähr?", "Reiskörner", "40000"),
     ("Wie viele verschiedene Konstruktionen lassen sich aus sechs identischen LEGO-2×4-Steinen zusammensetzen?", "Konstruktionen", "915103765"),
     ("Wie viele Bakterien befinden sich schätzungsweise im und auf dem Körper eines durchschnittlichen Erwachsenen?", "Bakterien", "38000000000000"),
     ("Wie viele Terabyte an digitalen Daten werden weltweit schätzungsweise pro Tag erzeugt?", "Terabyte", "402740000"),
     ("Wie viele Bäume gibt es auf der Erde?", "Bäume", "3040000000000"),
-    ("Wie viel Prozent der ganzen Zahlen von 1 bis 999.999 enthalten mindestens einmal die Ziffer 7?", "Prozent", "46.86"),
+    ("Wie viele Kinder wurden 2023 weltweit durchschnittlich pro Tag geboren?", "Kinder", "362000"),
     ("Wie viele Parameter hat GPT-3 (OpenAI, 2020)?", "Parameter", "175000000000"),
 ]
 
 LOG_LABELS = [
     "20 Billiarden", "40.000", "915.103.765", "38 Billionen",
-    "402,74 Millionen Terabyte", "3,04 Billionen", "46,86 %", "175 Milliarden",
+    "402,74 Millionen Terabyte", "3,04 Billionen", "ca. 362.000 Kinder", "175 Milliarden",
 ]
+EXPLANATIONS = {
+    7: "468.559 von 999.999 Zahlen enthalten eine 7 – fast jede zweite Zahl.",
+    14: "132.110.264 Geburten im Jahr 2023 geteilt durch 365 ergeben rund 361.946 pro Tag.",
+}
 POINTS = {"google": [20, 15, 10, 5], "turn": [30, 25, 20, 15, 10],
           "estimate": [5, 3, 2, 1], "keynes": [20, 15, 10, 5]}
 
@@ -94,11 +98,14 @@ MEDLEYS = [
 
 
 def questions():
-    for index, (prompt, unit, solution) in enumerate(ESTIMATES):
-        mode = "Linear" if index < 8 else "Log"
-        yield dict(kind="estimate", title=f"Schätzen · {mode} {index % 8 + 1}/8",
-                   prompt=prompt, unit=unit, solution=solution, log=index >= 8,
-                   original=LOG_LABELS[index-8] if index >= 8 else None)
+    for offset, mode in [(0, "Linear"), (8, "Log")]:
+        title = f"Schätzen · {mode}"
+        parts = []
+        for i, (prompt, unit, solution) in enumerate(ESTIMATES[offset:offset+8]):
+            parts.append(dict(kind="estimate", title=f"{title} {i+1}/8", prompt=prompt, unit=unit,
+                              solution=solution, log=bool(offset), original=LOG_LABELS[i] if offset else None,
+                              explanation=EXPLANATIONS.get(offset+i)))
+        yield dict(kind="estimate", title=title, prompt="Acht Schätzfragen", log=bool(offset), parts=parts)
     yield dict(kind="order", title="Ordnen · Geschichte", items=HISTORY,
                prompt="Ältestes Ereignis zuerst", solution=[6, 2, 4, 8, 9, 0, 3, 7, 5, 1])
     yield dict(kind="order", title="Ordnen · Städte", items=CITIES,

@@ -24,6 +24,14 @@ function errorPlot(title, formula, errors, max) {
     <div class="axisX">Schätzung x →</div></section>`
 }
 
+function estimateSlide(r) {
+  const q = r.question
+  return `<section class="panel estimates">
+    <div class="bar"><h2>${esc(q.title)}</h2>${clock(r)}</div>
+    <ol>${q.parts.map(part=>`<li>${esc(part.prompt)} <span class="unit">${esc(part.unit)}</span></li>`).join('')}</ol>
+    <p class="muted">${q.log?'Nur positive Zahlen · ':''}Alle acht Antworten gemeinsam abgeben</p></section>`
+}
+
 function intro(q) {
   if (q.kind==='turn') return `<section class="panel center wait"><p class="kicker">Round it goes</p>
     <h1>${esc(q.prompt)}</h1><p>60 Sekunden pro Zug · Jeder Begriff zählt nur einmal.</p></section>`
@@ -173,7 +181,7 @@ function archivePanel() {
     <small>${a.teams.map(esc).join(', ') || 'Keine Teams'}</small></div>
     ${button('inspect','Ansehen','secondary',a.id)}</div>`).join('') || '<p>Keine archivierten Spiele.</p>'}</section>`
   const name = id=>esc(preview.teams[id]?.name)
-  const rounds = preview.rounds.map((r,i)=>{
+  const archiveRound = (r,i)=>{
     const entries = r.roster.map(id=>{
       const answer = r.question.kind==='turn'?'':answerText(r,id)
       const marks = r.marks[id]?.map((ok,j)=>ok?esc(r.question.solution[j]):'').filter(Boolean)
@@ -187,7 +195,8 @@ function archivePanel() {
       <p>${esc(r.question.prompt)}</p>${solution(r.question)}${sharedResult(r)}
       ${entries.join('')}${history.join(' • ')}
       ${r.queue?`<p>Aktiv · ${r.queue.map(name).join(' → ')} · ${esc(r.pending)}</p>`:''}</details>`
-  })
+  }
+  const rounds = preview.rounds.flatMap((round,i)=>(round.results || [round]).map(r=>archiveRound(r,i)))
   return `<section class="panel"><div class="bar">${button('tab','← Archiv','secondary','archive')}
     <h2>Spiel ${archiveId}</h2>${button('resume','Als Kopie fortsetzen','',archiveId)}</div>
     <p>Anmeldung ${preview.locked?'geschlossen':'offen'}</p>
