@@ -96,6 +96,7 @@ label {font-weight:600;display:block;margin-bottom:17px}
   .estimate-result .big {font-size:1.9em}
   .estimate-result .item {padding:.45em 0}
 }
+.latest {border-block:1px solid var(--line);margin:1em 0;padding:1em 0;text-align:center}
 @media (max-width:730px) {
   .estimates ol {grid-template-columns:1fr}
 }

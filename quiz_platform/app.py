@@ -77,6 +77,9 @@ def view(game, role, team):
     if q["kind"] == "turn":
         current.update(queue=r["queue"], roster=r["roster"], turn=r["turn"],
                        pending=bool(r["pending"]))
+        if role == "screen" and r["phase"] in ("open", "timeout"):
+            current["latest"] = r["pending"] or next(
+                (h["entry"] for h in reversed(r["history"]) if h["entry"]), "")
     state["current"] = current
     return state
 

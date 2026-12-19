@@ -134,12 +134,17 @@ class GameTests(unittest.TestCase):
         self.assertEqual(suggest(topic, "Ghaana"), "Ghana")
         self.assertEqual(suggest("Pokémon der ersten Generation", "Bulbasaur"), "Bisasam")
         submit(r, "a", dict(turn=1, phase="open", value="Ivory Coast"))
+        self.assertEqual(view(self.game, "screen", None)["current"]["latest"], "Ivory Coast")
         decide_turn(r, dict(turn=1, accept=True), 110)
+        self.assertEqual(view(self.game, "screen", None)["current"]["latest"], "Ivory Coast")
         with self.assertRaises(RuleError):
             decide_turn(r, dict(turn=2, accept=True, entry="Elfenbeinküste"), 115)
         self.assertEqual(r["queue"][0], "b")
-        for info in self.game["teams"].values():
-            info["name"] = "Team"
+        submit(r, "b", dict(turn=2, phase="open", value="Ghana"))
+        self.assertEqual(view(self.game, "screen", None)["current"]["latest"], "Ghana")
+        decide_turn(r, dict(turn=2, accept=False), 116)
+        self.assertEqual(view(self.game, "screen", None)["current"]["latest"], "Ghana")
+        self.assertNotIn("latest", view(self.game, "team", "c")["current"])
         for role in ["team", "screen"]:
             self.assertNotIn("history", view(self.game, role, "b")["current"])
 

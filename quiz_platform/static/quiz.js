@@ -199,6 +199,7 @@ function heading(r) {
 function turnPanel(r) {
   const eliminated = r.roster.filter(id=>!r.queue.includes(id))
   return `<p>Am Zug · <strong>${nameOf(r.queue[0])}</strong></p>
+    ${r.latest?`<div class="latest"><p class="kicker">Zuletzt genannt</p><p class="big">${esc(r.latest)}</p></div>`:''}
     <p class="success">Aktiv · ${r.queue.map(nameOf).join(' → ')}</p>
     <p class="out">Ausgeschieden · ${eliminated.map(nameOf).join(' • ') || '–'}</p>
     ${role==='host'?`<p>Genannt · ${r.accepted.map(esc).join(' • ') || '–'}</p>`:''}`
