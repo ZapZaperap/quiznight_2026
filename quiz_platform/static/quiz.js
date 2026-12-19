@@ -2,7 +2,7 @@ const role = document.body.dataset.role
 const app = document.querySelector('#app')
 const notice = document.querySelector('#notice')
 const identity = document.querySelector('#identity')
-const phases = {intro:'Einführung', open:'Abgabe offen', between:'Abgabe geschlossen', correct:'Korrektur', review:'Wertung', shown:'Auflösung', timeout:'Zeit abgelaufen'}
+const phases = {intro:'Einführung', open:'Abgabe offen', between:'Abgabe geschlossen', correct:'Korrektur', review:'Wertung', shown:'Auflösung', timeout:'Zeit abgelaufen', paused:'Pause'}
 let state, signature, timerOffset = 0, sending = false, offline = false
 let activeRequest
 let tab = 'live', selected = 0, past = 0, noticeTimer, dragged
@@ -244,6 +244,7 @@ function publicView() {
   if (!r) return `<div class="${screen?'split':''}">${screen?invitation():
     '<section class="panel center wait"><p class="kicker">Angemeldet</p><h1>Ihr seid dabei!</h1><p>Die erste Runde startet gleich.</p></section>'}${registration()}</div>`
   if (r.question.kind==='final') return standings(state.teams,r)
+  if (r.phase==='paused') return pauseSlide()
   if (r.phase==='intro') return intro(r.question)
   if (r.phase==='shown') return results(r)+standings()
   const turn = r.question.kind==='turn'
@@ -291,15 +292,15 @@ function setup() {
     <label>Aufgabe<select name="index">${state.questions.map((question,i)=>
       `<option value="${i}" ${selected===i?'selected':''}>${esc(question.title)}</option>`).join('')}</select></label>
     <p>${esc(q.prompt)}</p>
-    ${q.kind==='shot'?'<label>Zutaten · eine pro Zeile<textarea rows="3" name="ingredients" required>Zutat A\nZutat B\nZutat C</textarea></label>':''}
+    ${q.kind==='shot'?`<label>Zutaten · eine pro Zeile<textarea rows="4" name="ingredients" required>${esc(state.ingredients.join('\n'))}</textarea></label>`:''}
     ${q.kind==='music'?`<label>Regel für gemeinsame Titel<input name="policy" maxlength="200" value="Hauptinterpret genügt"></label>
       <label class="row"><input type="checkbox" name="strict">Bei Vorschlägen alle bekannten Mitwirkenden verlangen</label>`:''}
     ${q.kind==='google'?`<label>Wertung<select name="direction"><option value="asc">Weniger Treffer gewinnen</option>
       <option value="desc">Mehr Treffer gewinnen</option></select></label>`:''}
     ${ranked?`<label>Punkte ab Platz 1 · weitere Plätze 0<input name="points" required value="${esc(savedPoints(q.kind)||ranked.join(', '))}"></label>`:''}
     ${final || (ranked && q.kind!=='turn')?`<label class="row"><input type="checkbox" name="dense" ${localStorage.getItem('denseRanking')!=='no'?'checked':''}>Nach Gleichstand direkt weiterzählen (1, 1, 2)</label>`:''}
-    ${q.kind==='turn'?'<p>60 Sekunden pro Team · Reihenfolge nach Anmeldung.</p>':q.kind==='manual'||final?'':secondsField()}
-    <button class="full">${final?'Endstand anzeigen':q.kind==='manual'?'Punkte vergeben':'Runde starten'}</button>
+    ${q.kind==='turn'?'<p>60 Sekunden pro Team · Reihenfolge nach Anmeldung.</p>':['manual','pause','final'].includes(q.kind)?'':secondsField()}
+    <button class="full">${final?'Endstand anzeigen':q.kind==='manual'?'Punkte vergeben':q.kind==='pause'?'Pause anzeigen':'Runde starten'}</button>
     </form>`
 }
 function gradeForms(r, round, part='') {
@@ -310,7 +311,8 @@ function gradeForms(r, round, part='') {
     ${rankedTeams(r).map(id=>{
       const marks = r.marks[id] || []
       const a = r.answers[id]
-      const controls = q.kind==='music' && a ? musicReview(q,a,marks) : q.fields && a ? `${q.kind==='shot'?`<p>Genannt · ${a.map(esc).join(' / ')}</p>`:''}
+      const controls = r.matches && a ? shotReview(q,a,r.matches[id]) :
+        q.kind==='music' && a ? musicReview(q,a,marks) : q.fields && a ? `${q.kind==='shot'?`<p>Genannt · ${a.map(esc).join(' / ')}</p>`:''}
         ${q.fields.map((field,i)=>`<label class="fieldgrade"><input type="checkbox" name="mark" ${marks[i]?'checked':''}>
         <span>${q.kind==='shot'?esc(q.solution[i]):`${esc(a[i])||'–'}<small>${esc(field)} · ${esc(q.solution[i])}</small>`}</span></label>`).join('')}` : answerText(r,id)
       return `<form class="grade" data-form="grade" data-team="${id}" data-round="${round}" data-part="${part}">
@@ -334,6 +336,7 @@ function turnControl(r) {
 function live() {
   const r = state.current
   if (!r || r.phase==='shown') return setup()
+  if (r.phase==='paused') return '<p class="success">Pause · Zum Fortsetzen die nächste Runde starten.</p>'+setup()
   if (r.phase==='intro') return intro(r.question)+button('open',r.question.kind==='turn'?'Ersten Zug starten':'Fragen und Abgabe öffnen','')
   if (r.phase==='review') {
     if (r.results) {
@@ -425,6 +428,13 @@ app.addEventListener('change', event=>{
   if (field.name==='index') { selected=Number(field.value); render() }
   if (field.id==='past') { past=Number(field.value); pastPart=0; render() }
   if (field.id==='pastPart') { pastPart=Number(field.value); render() }
+  if (field.name==='match') {
+    const selects = [...field.form.querySelectorAll('select[name=match]')]
+    const used = selects.map(s=>s.value).filter(Boolean)
+    for (const select of selects) for (const option of select.options)
+      option.disabled = option.value!==select.value && used.includes(option.value)
+    field.form.elements.score.value = used.length
+  }
   if (field.name==='mark') field.form.elements.score.value=field.form.querySelectorAll(':checked').length
 })
 function move(from,to) {
@@ -522,6 +532,7 @@ app.addEventListener('submit',event=>{
     command.team=form.dataset.team
     command.round=Number(form.dataset.round)
     if (form.dataset.part) command.part=Number(form.dataset.part)
+    if (values.has('match')) command.matches=values.getAll('match').map(v=>v===''?null:Number(v))
     const marks=[...form.querySelectorAll('[name=mark]')]
     if (marks.length) command.marks=marks.map(box=>box.checked)
   }

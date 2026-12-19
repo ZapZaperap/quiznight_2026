@@ -17,7 +17,7 @@ from flask import Flask, abort, jsonify, render_template, request, send_file
 from waitress import serve
 
 from game import RuleError, expire, host_action, new_game, require, submit, text
-from rounds import POINTS, QUESTIONS
+from rounds import INGREDIENTS, POINTS, QUESTIONS
 from matching import ASSETS, accepted_names, choices, suggest
 
 PRIVATE = [ipaddress.ip_network(net) for net in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")]
@@ -45,7 +45,7 @@ def view(game, role, team):
                  locked=game["locked"], current=None)
     if role == "host":
         state.update(rounds=rounds, questions=QUESTIONS, remaining=game.get("remaining"),
-                     points=POINTS)
+                     points=POINTS, ingredients=INGREDIENTS)
     if not rounds or (role == "team" and not team):
         return state
     r = rounds[-1]

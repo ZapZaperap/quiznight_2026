@@ -6,7 +6,7 @@ from pathlib import Path
 from app import create_app, view
 from game import RuleError, close, decide_turn, expire, grade, host_action, new_game, start, submit
 from matching import LISTS, artist_match, choices, clip_marks, music_match, suggest
-from rounds import QUESTIONS
+from rounds import INGREDIENTS, QUESTIONS
 
 
 class GameTests(unittest.TestCase):
@@ -256,6 +256,26 @@ class GameTests(unittest.TestCase):
         self.assertEqual(self.begin("google",points=[8,2])["points"],[8,2])
         self.assertEqual(self.begin("turn",points=[7,4])["points"],[7,4])
 
+    def test_pause_and_shot(self):
+        r = self.begin("pause", seconds=5)
+        index = r["index"]
+        self.assertEqual([q["kind"] for q in QUESTIONS[index-1:index+2]], ["turn","pause","shot"])
+        self.assertFalse(expire(r, 200))
+        self.assertIsNone(r["deadline"])
+        with self.assertRaises(RuleError):
+            submit(r, "a", dict(phase="paused",value="1"))
+        with self.assertRaises(RuleError):
+            grade(r, dict(team="a",score=5))
+        host_action(self.game, dict(action="start",round=1,index=index+1), 200)
+        shot = self.game["rounds"][-1]
+        self.assertEqual(shot["question"]["solution"], INGREDIENTS)
+        submit(shot,"a",dict(phase="open",value=["Honig","Gin","GIN","Rosemarin"]))
+        close(shot)
+        with self.assertRaises(RuleError):
+            grade(shot, dict(team="a",matches=[3,1,1,0],score=4))
+        grade(shot, dict(team="a",matches=[3,1,None,0],score=3))
+        self.assertEqual(shot["marks"]["a"], [True,True,False,True])
+        self.assertEqual(shot["scores"]["a"],3)
 
     def test_csv_variants_and_nidoran(self):
         for topic in LISTS:

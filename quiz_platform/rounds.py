@@ -27,6 +27,7 @@ EXPLANATIONS = {
     7: "468.559 von 999.999 Zahlen enthalten eine 7 – fast jede zweite Zahl.",
     14: "132.110.264 Geburten im Jahr 2023 geteilt durch 365 ergeben rund 361.946 pro Tag.",
 }
+INGREDIENTS = ["Rosmarin", "Gin", "Grapefruitsaft", "Honig"]
 POINTS = {"google": [20, 15, 10, 5], "turn": [30, 25, 20, 15, 10],
           "estimate": [5, 3, 2, 1], "keynes": [20, 15, 10, 5]}
 
@@ -114,6 +115,8 @@ def questions():
         yield dict(kind="google", title=f"Google · {topic}", prompt=topic)
     for topic in ["Afrikanische Staaten", "Pokémon der ersten Generation"]:
         yield dict(kind="turn", title=f"Round it goes · {topic}", prompt=topic)
+    yield dict(kind="pause", title="Pause", prompt="Zeit für eine kleine Pause.")
+    yield dict(kind="shot", title="Mystery Shot", prompt="Welche Zutaten schmeckt ihr heraus?")
     for index in (1, 2):
         yield dict(kind="keynes", title=f"Keynes’ Beauty Contest · {index}/2",
                    prompt="Welche Zahl liegt am nächsten an zwei Dritteln des Durchschnitts?",
@@ -123,7 +126,6 @@ def questions():
                    width=len(rows[0]), height=len(rows), solution=[list(map(int, row)) for row in rows])
     yield dict(kind="clip", title="Clip Quiz", prompt="Was habt ihr im Clip gesehen?",
                fields=[q for q, _ in CLIP], solution=[a for _, a in CLIP])
-    yield dict(kind="shot", title="Mystery Shot", prompt="Welche Zutaten schmeckt ihr heraus?")
     for index, songs in enumerate(MEDLEYS, 1):
         yield dict(kind="music", title=f"Musikquiz · {index}/3", prompt="Erkennt ihr die Songs?",
                    fields=[f"{n}. {key}" for n in range(1, len(songs)+1) for key in ("Titel", "Interpret")],

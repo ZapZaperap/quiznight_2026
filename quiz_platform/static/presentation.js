@@ -32,6 +32,11 @@ function estimateSlide(r) {
     <p class="muted">${q.log?'Nur positive Zahlen · ':''}Alle acht Antworten gemeinsam abgeben</p></section>`
 }
 
+function pauseSlide() {
+  return `<section class="panel center break"><p class="kicker">Weihnachtsquiz 2026</p>
+    <h1>Pause</h1><p>Holt euch etwas zu trinken. Wir spielen gleich weiter!</p></section>`
+}
+
 function intro(q) {
   if (q.kind==='turn') return `<section class="panel center wait"><p class="kicker">Round it goes</p>
     <h1>${esc(q.prompt)}</h1><p>60 Sekunden pro Zug · Jeder Begriff zählt nur einmal.</p></section>`
@@ -69,16 +74,32 @@ function comparison(r) {
         const label = esc(q.items[original])
         return `<td>${a && !a.includes(original)?`<s>${label}</s>`:label}${!a && i===0?'<small> · ohne Korrektur</small>':''}</td>`
       }
-      if (q.kind==='shot') return `<td>${esc(a?.[i])||'–'}</td>`
+      if (q.kind==='shot') {
+        if (!r.matches) return `<td>${esc(a?.[i])||'–'}</td>`
+        const index = r.matches[id]?.indexOf(i)
+        return index>=0 ? `<td><span class="right">✓ ${esc(a[index])}</span></td>` : '<td>–</td>'
+      }
       const part = j=>`<span class="${r.marks[id]?.[j]?'right':'wrong'}">${esc(a?.[j])||'–'}</span>`
       return `<td>${part(i)}${music?part(i+1):''}</td>`
     })
     rows.push(`<tr><th scope="row">${reference}</th>${cells.join('')}</tr>`)
   }
+  if (r.matches) {
+    const misses = r.roster.map(id=>(r.answers[id]||[]).filter((v,j)=>v && r.matches[id]?.[j]==null))
+    if (misses.some(list=>list.length)) rows.push(`<tr><th scope="row">Nicht gewertet</th>${misses.map(list=>
+      `<td>${list.map(v=>`<span class="wrong">× ${esc(v)}</span>`).join('') || '–'}</td>`).join('')}</tr>`)
+  }
   return `<section class="panel comparison"><h2>${esc(q.title)} · Auflösung</h2>
     ${q.kind==='shot'?'<p>Reihenfolge der Zutaten beliebig</p>':''}
     <div class="scroll"><table><thead><tr><th>Lösung</th>${headers.join('')}</tr></thead>
     <tbody>${rows.join('')}</tbody></table></div></section>`
+}
+
+function shotReview(q, answers, matches=[]) {
+  return answers.map((guess,i)=>guess ? `<label>${esc(guess)}
+    <select name="match"><option value="">Nicht gewertet</option>
+      ${q.solution.map((item,j)=>`<option value="${j}" ${matches[i]===j?'selected':matches.includes(j)?'disabled':''}>${esc(item)}</option>`).join('')}
+    </select></label>` : '<input type="hidden" name="match" value="">').join('')
 }
 
 function musicReview(q, answers, marks) {

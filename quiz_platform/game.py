@@ -4,7 +4,7 @@ import re
 import secrets
 from fractions import Fraction
 
-from rounds import POINTS, QUESTIONS
+from rounds import INGREDIENTS, POINTS, QUESTIONS
 from matching import accepted_names, choices, clip_marks, music_marks, normalized, suggest
 
 
@@ -41,11 +41,14 @@ def new_game():
 def start(game, data, now):
     roster = [t for t, info in game["teams"].items() if info["active"]]
     question = QUESTIONS[integer(data.get("index"), 0, len(QUESTIONS)-1)].copy()
-    require(roster or (question["kind"] == "final" and game["teams"]), "Zuerst ein Team anmelden.")
+    require(roster or question["kind"] == "pause" or (question["kind"] == "final" and game["teams"]),
+            "Zuerst ein Team anmelden.")
     seconds = integer(data.get("seconds", 0), 0, 3600)
     r = dict(index=data["index"], question=question, roster=roster, answers={}, scores={}, marks={}, ranks={},
              phase="open", deadline=now+seconds if seconds else None)
     kind = question["kind"]
+    if kind == "pause":
+        r.update(phase="paused", deadline=None, roster=[])
     if kind == "final":
         r.update(phase="shown", dense=data.get("dense", True) is True, deadline=None, roster=[])
     if kind in POINTS:
@@ -71,11 +74,12 @@ def start(game, data, now):
     if kind == "manual":
         r.update(phase="review", deadline=None)
     if kind == "shot":
-        ingredients = text(data.get("ingredients", ""), 500).splitlines()
+        ingredients = text(data.get("ingredients", "\n".join(INGREDIENTS)), 500).splitlines()
         labels = [i.strip() for i in ingredients if i.strip()]
         require(1 <= len(labels) <= 12 and len(set(i.casefold() for i in labels)) == len(labels),
                 "Jede Zutat einmal eintragen, eine pro Zeile.")
         question.update(solution=labels, fields=[f"Zutat {i+1}" for i in range(len(labels))])
+        r["matches"] = {}
     if kind == "music":
         question["policy"] = text(data.get("policy", "Hauptinterpret genügt"))
         question["strict"] = data.get("strict") is True
@@ -253,6 +257,18 @@ def grade(r, data):
     team = data.get("team")
     require(isinstance(team, str) and team in r["roster"])
     marks = data.get("marks")
+    if "matches" in r and team in r["answers"]:
+        matches = data.get("matches")
+        size = len(r["question"]["solution"])
+        require(isinstance(matches, list) and len(matches) == size)
+        used = set()
+        for guess, index in zip(r["answers"][team], matches):
+            if index is not None:
+                integer(index, 0, size-1)
+                require(guess and index not in used, "Jede Zutat nur einmal einer Antwort zuordnen.")
+                used.add(index)
+        r["matches"][team] = matches
+        marks = [i in used for i in range(size)]
     if marks is not None:
         require("fields" in r["question"] and isinstance(marks, list))
         require(len(marks) == len(r["question"]["fields"]) and all(type(m) is bool for m in marks))
@@ -291,7 +307,7 @@ def host_action(game, data, now):
     require(data.get("round") == len(rounds), "Runde hat gewechselt.")
     r = rounds[-1] if rounds else None
     if action == "start":
-        require(not r or r["phase"] == "shown")
+        require(not r or r["phase"] in ("shown", "paused"))
         start(game, data, now)
         return
     require(r and data.get("phase") == r["phase"], "Spielstand geändert.")
