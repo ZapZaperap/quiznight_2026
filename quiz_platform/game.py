@@ -65,6 +65,12 @@ def start(game, data, now):
             order.reverse()
         question.update(items=[question["items"][i] for i in order],
                         solution=[order.index(i) for i in question["solution"]])
+    if kind == "grid":
+        method = data.get("method", "minus10")
+        require(method in ("minus10", "full"), "Wertung prüfen.")
+        r.update(method=method, correct_pixels={})
+        question["policy"] = ("Ein Punkt je richtigem Pixel ab dem 11. Treffer."
+                              if method == "minus10" else "Ein Punkt je richtigem Pixel.")
     if kind == "clip" or (question.get("log") and not any(
             old["question"].get("log") for old in game["rounds"])):
         r.update(phase="intro", seconds=seconds, deadline=None)
@@ -210,8 +216,9 @@ def close(r):
             r["scores"][team] = sum(r["marks"][team])
     if q["kind"] == "grid":
         for team, rows in r["answers"].items():
-            r["scores"][team] = sum(a == b for row, key in zip(rows, q["solution"])
-                                    for a, b in zip(row, key))
+            correct = sum(a == b for row, key in zip(rows, q["solution"]) for a, b in zip(row, key))
+            r.setdefault("correct_pixels", {})[team] = correct
+            r["scores"][team] = max(0, correct - 10) if r.get("method") == "minus10" else correct
 
 
 def expire(r, now):

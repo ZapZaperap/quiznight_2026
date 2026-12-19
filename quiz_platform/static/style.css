@@ -162,6 +162,17 @@ body[data-role=screen] .comparison .scroll {max-height:78vh}
 .pixel.black {background:#111}
 .pixel.wrong:after {content:"×";font-weight:900;color:#ea4040;position:absolute;inset:0;display:grid;place-items:center;font-size:1.35rem}
 .mini {width:min(100%,190px);margin:8px 0}
+.pixel-count {display:block;font-weight:600;color:var(--fir)}
+.grid-results {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:1em;text-align:center}
+.grid-results .item {flex-direction:column;justify-content:start;gap:.2em}
+.grid-results .grow {width:100%;flex:none}
+.grid-results .mini {margin:.5em auto;width:min(100%,23vh,220px)}
+.grid-results .reference {background:var(--paper);border-radius:12px;padding:11px 6px}
+.grid-results h3 {font-size:1em;margin:0}
+body[data-role=screen] .grid-results {font-size:clamp(16px,2.7vh,26px)}
+body[data-role=screen] .panel:has(.grid-results) {padding:2vh 2vw}
+body[data-role=screen] .panel:has(.grid-results) .result-heading {font-size:clamp(16px,2.7vh,26px)}
+body[data-role=screen] .panel:has(.grid-results) h1 {font-size:1.55em;margin-bottom:.3em}
 .order {list-style:none;padding:0}
 .order li {font-size:.97rem}
 .order li.off span {opacity:.5;text-decoration:line-through}

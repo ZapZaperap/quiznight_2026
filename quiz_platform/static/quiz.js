@@ -224,18 +224,21 @@ function answerText(r,id) {
   if (q.parts) return a.map((v,i)=>`<div>${i+1}. ${esc(v)} ${esc(q.parts[i].unit)}</div>`).join('')
   if (q.kind==='estimate') return quantity(q,a)
   if (q.kind==='google' && id in r.counts) return `${esc(a)} · ${r.counts[id].toLocaleString('de-DE')} Treffer`
-  if (q.kind==='grid') return grid(a,false,q.solution)
+  if (q.kind==='grid') return grid(a,false,q.solution) +
+    (r.correct_pixels ? `<span class="pixel-count">${r.correct_pixels[id]}/${q.width*q.height} Pixel richtig</span>` : '')
   if (q.kind==='order') return a.map(i=>esc(q.items[i])).join(' → ') || 'Alles gestrichen'
   if (q.fields) return a.map((v,i)=>`<div>${i+1}. ${esc(v) || '–'}</div>`).join('')
   return esc(a)
 }
 function results(r) {
   if (['order','clip','shot','music'].includes(r.question.kind)) return comparison(r)
-  return `<section class="panel ${r.question.kind==='estimate'?'estimate-result':''}"><div class="result-heading">${heading(r)}${sharedResult(r)}${solution(r.question)}</div>
+  const pixels = r.question.kind==='grid'
+  return `<section class="panel ${r.question.kind==='estimate'?'estimate-result':''}"><div class="result-heading">${heading(r)}${sharedResult(r)}${pixels?'':solution(r.question)}</div>
+    ${pixels?`<div class="grid-results"><div class="reference">${solution(r.question)}</div>`:''}
     ${rankedTeams(r).map(id=>
       `<div class="item"><div class="grow"><strong>${r.ranks[id]?r.ranks[id]+'. ':''}${nameOf(id)}</strong>
       <div>${answerText(r,id)}</div></div><b class="points">${r.scores[id]||0} P.</b></div>`).join('')}
-    ${r.question.kind==='turn'?turnSummary(r):''}</section>`
+    ${pixels?'</div>':''}${r.question.kind==='turn'?turnSummary(r):''}</section>`
 }
 function publicView() {
   const r = state.current
@@ -293,6 +296,8 @@ function setup() {
       `<option value="${i}" ${selected===i?'selected':''}>${esc(question.title)}</option>`).join('')}</select></label>
     <p>${esc(q.prompt)}</p>
     ${q.kind==='shot'?`<label>Zutaten · eine pro Zeile<textarea rows="4" name="ingredients" required>${esc(state.ingredients.join('\n'))}</textarea></label>`:''}
+    ${q.kind==='grid'?`<label>Wertung<select name="method"><option value="minus10">Richtige Pixel minus 10 · mindestens 0</option>
+      <option value="full">Alle richtigen Pixel</option></select></label>`:''}
     ${q.kind==='music'?`<label>Regel für gemeinsame Titel<input name="policy" maxlength="200" value="Hauptinterpret genügt"></label>
       <label class="row"><input type="checkbox" name="strict">Bei Vorschlägen alle bekannten Mitwirkenden verlangen</label>`:''}
     ${q.kind==='google'?`<label>Wertung<select name="direction"><option value="asc">Weniger Treffer gewinnen</option>

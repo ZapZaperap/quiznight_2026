@@ -256,6 +256,17 @@ class GameTests(unittest.TestCase):
         self.assertEqual(self.begin("google",points=[8,2])["points"],[8,2])
         self.assertEqual(self.begin("turn",points=[7,4])["points"],[7,4])
 
+    def test_grid_methods(self):
+        for method in ["minus10","full"]:
+            for correct in [0,10,11,12,15,20,25]:
+                r = self.begin("grid", method=method)
+                rows = [[pixel ^ int(y*5+x>=correct) for x,pixel in enumerate(row)]
+                        for y,row in enumerate(r["question"]["solution"])]
+                submit(r,"a",dict(phase="open",value=rows))
+                close(r)
+                self.assertEqual(r["correct_pixels"]["a"],correct)
+                self.assertEqual(r["scores"]["a"],correct if method=="full" else max(0,correct-10))
+
     def test_pause_and_shot(self):
         r = self.begin("pause", seconds=5)
         index = r["index"]
@@ -362,6 +373,9 @@ class GameTests(unittest.TestCase):
                 self.assertNotIn("answers", view["current"])
                 self.assertEqual(view["teams"][team]["total"], 0)
             client = create_app(path, "http://localhost/").test_client()
-            self.assertEqual(client.get("/api/host").json["current"]["scores"][team], 24)
+            self.assertEqual(client.get("/api/host").json["current"]["scores"][team], 14)
             post("host", action="reveal", phase="review", round=1)
-            self.assertEqual(client.get("/api/screen").json["teams"][team]["total"], 24)
+            screen = client.get("/api/screen").json
+            self.assertEqual(screen["teams"][team]["total"], 14)
+            self.assertEqual(screen["current"]["correct_pixels"][team], 24)
+            self.assertEqual(screen["current"]["scores"][team], 14)
