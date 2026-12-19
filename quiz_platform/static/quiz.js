@@ -249,7 +249,11 @@ function publicView() {
   let content = ''
   if (turn) content = turnPanel(r)
   if (screen && r.question.parts && r.phase==='open') return estimateSlide(r)
-  if (screen && r.phase==='correct') content = `<ol class="questions">${r.question.solution.map(i=>`<li>${esc(r.question.items[i])}</li>`).join('')}</ol>`
+  if (screen && r.question.kind==='order' && ['open','correct'].includes(r.phase)) {
+    const q = r.question
+    const items = r.phase==='correct' ? q.solution.map(i=>q.items[i]) : q.items
+    content = `<ol class="questions">${items.map(item=>`<li>${esc(item)}</li>`).join('')}</ol>`
+  }
   if (screen && r.question.kind==='clip') content = `<ol class="questions">${r.question.fields.map(q=>`<li>${esc(q)}</li>`).join('')}</ol>`
   if (r.phase==='review' || r.phase==='between') content += '<p>Die Spielleitung bereitet den nächsten Schritt vor.</p>'
   else if (turn && (r.pending || r.phase==='timeout')) content += '<p>Die Spielleitung entscheidet.</p>'

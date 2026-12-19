@@ -198,6 +198,13 @@ class GameTests(unittest.TestCase):
 
     def test_correction(self):
         r = self.begin("order")
+        key = QUESTIONS[r["index"]]
+        q = r["question"]
+        self.assertEqual([q["items"][i] for i in q["solution"]], [key["items"][i] for i in key["solution"]])
+        for role in ["screen","team"]:
+            public = view(self.game,role,"a")["current"]["question"]
+            self.assertEqual(public["items"],q["items"])
+            self.assertNotIn("solution",public)
         r["question"].update(items=list("ABCDE"), solution=[0, 1, 2, 3, 4])
         submit(r, "a", dict(phase="open", value=[1, 0, 2, 4, 3]))
         close(r)
@@ -207,7 +214,7 @@ class GameTests(unittest.TestCase):
                 submit(r, "a", dict(phase="correct", value=value))
         submit(r, "a", dict(phase="correct", value=[1, 2, 4]))
         close(r)
-        self.assertEqual(r["scores"]["a"], 3)
+        self.assertEqual(r["scores"]["a"], 6)
 
     def test_turn_decisions(self):
         r = self.begin("turn")

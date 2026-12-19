@@ -55,6 +55,13 @@ def start(game, data, now):
         r["dense"] = data.get("dense", True) is True
     if kind == "google":
         r.update(counts={}, ascending=data.get("ascending", True) is True)
+    if kind == "order":
+        order = list(range(len(question["items"])))
+        secrets.SystemRandom().shuffle(order)
+        if order == question["solution"]:
+            order.reverse()
+        question.update(items=[question["items"][i] for i in order],
+                        solution=[order.index(i) for i in question["solution"]])
     if kind == "clip" or (question.get("log") and not any(
             old["question"].get("log") for old in game["rounds"])):
         r.update(phase="intro", seconds=seconds, deadline=None)
@@ -191,7 +198,7 @@ def close(r):
     elif q["kind"] in ("estimate", "keynes"):
         score_numbers(r)
     if q["kind"] == "order":
-        r["scores"] = {team: len(value) for team, value in r["answers"].items()}
+        r["scores"] = {team: 2 * len(value) for team, value in r["answers"].items()}
     if q["kind"] in ("music", "clip"):
         assess = music_marks if q["kind"] == "music" else clip_marks
         for team, answers in r["answers"].items():
