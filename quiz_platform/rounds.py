@@ -58,7 +58,7 @@ CLIP = [
     ("Wie viele Personen warten im Fahrstuhl?", "5"),
     ("Wie viele Bilder hängen im Flur vor dem Fahrstuhl?", "3"),
     ("Welches ist das höchste Stockwerk, das im Aufzug angezeigt wird?", "15"),
-    ("Welche drei Geräte liegen auf dem Tisch im Konferenzraum?", "Fernbedienung, Tastatur und Maus"),
+    ("Welche drei elektronischen Geräte liegen auf dem Tisch im Konferenzraum?", "Fernbedienung, Tastatur und Maus"),
 ]
 # Numeric clip keys use digit strings. List entries group equivalent names for one item.
 CLIP_ALIASES = {
